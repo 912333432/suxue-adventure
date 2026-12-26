@@ -472,10 +472,6 @@
   animation: vw-hand-tap 0.9s ease-in-out infinite;
 }
 
-.vw-idle-wiggle {
-  animation: vw-wiggle 0.65s ease-in-out infinite;
-}
-
 /* ---------------- Jiangsu Construction Site Banner ---------------- */
 
 .vw-site-banner {
@@ -1088,25 +1084,6 @@
   max-width: 112px;
 }
 
-.vw-stage__idle-bubble {
-  position: absolute;
-  left: 6px;
-  right: 6px;
-  bottom: 2px;
-  z-index: 5;
-  margin: 0;
-  background: rgba(255, 255, 255, 0.96);
-  border: 2px solid #f59e0b;
-  border-radius: 12px;
-  padding: 4px 8px;
-  font-size: 12px;
-  font-weight: 900;
-  color: #b45309;
-  text-align: center;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12);
-  pointer-events: none;
-}
-
 /* ---------------- Voice-First Question Prompt Card ---------------- */
 
 .vw-prompt-card {
@@ -1140,11 +1117,6 @@
   gap: 2px;
   color: #78350f;
   flex-shrink: 0;
-}
-
-.vw-big-speaker--pulse {
-  animation: vw-speaker-zoom 0.8s ease-in-out infinite,
-    vw-pulse-gold 1.2s ease-in-out infinite;
 }
 
 .vw-big-speaker__icon {

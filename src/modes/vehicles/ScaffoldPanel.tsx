@@ -6,14 +6,12 @@ export interface ScaffoldPanelProps {
   question: QuestionCore;
   audio: AudioController;
   isCoolingDown: boolean;
-  onUserInteract?: () => void;
 }
 
 export const ScaffoldPanel: React.FC<ScaffoldPanelProps> = ({
   question,
   audio,
   isCoolingDown,
-  onUserInteract,
 }) => {
   const { scaffold } = question;
   const balanceMeta = getBalanceDisplayMeta(question);
@@ -41,13 +39,11 @@ export const ScaffoldPanel: React.FC<ScaffoldPanelProps> = ({
   };
 
   const handleReplayPrompt = () => {
-    onUserInteract?.();
     audio.playSfx('tap');
     audio.speak(scaffold.voicePrompt, 'zh-CN', true);
   };
 
   const handleSpeakStep = (stepText: string) => {
-    onUserInteract?.();
     audio.playSfx('tap');
     audio.speak(stepText, 'zh-CN', true);
   };

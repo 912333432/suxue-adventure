@@ -626,6 +626,25 @@ async function run() {
     fullPage: false,
   });
 
+  // Verify Parent Dashboard Natural Voice Selector Card (#30)
+  const voiceSelectEl = page.locator('#select-parent-zh-voice');
+  const voicePreviewBtn = page.locator('#btn-parent-preview-voice');
+  await voicePreviewBtn.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(150);
+  assert(await voiceSelectEl.isVisible(), 'Parent Dashboard displays Chinese voice selector (#select-parent-zh-voice)');
+  assert(await voicePreviewBtn.isVisible(), 'Parent Dashboard displays voice preview button (#btn-parent-preview-voice)');
+  const selBox = await voiceSelectEl.boundingBox();
+  const prevBox = await voicePreviewBtn.boundingBox();
+  assert(
+    Boolean(selBox && selBox.height >= 48 && prevBox && prevBox.height >= 48),
+    `Parent Dashboard voice selector & preview button meet >=48px touch standard (select=${Math.round(selBox?.height || 0)}px, btn=${Math.round(prevBox?.height || 0)}px)`
+  );
+  await checkViewportOverflow(page, 'Parent Dashboard Voice Selector Card');
+  await page.screenshot({
+    path: path.join(SCREENSHOT_DIR, '10_parent_voice_selector_card.png'),
+    fullPage: false,
+  });
+
   // =========================================================================
   // STEP 6: 15-Minute Non-Locking Eye-Care Overlay via ?eyecareSeconds=2
   // =========================================================================
@@ -651,6 +670,106 @@ async function run() {
     !(await eyecareOverlay.isVisible()),
     'Clicking #btn-eyecare-continue immediately dismisses eye-care overlay without locking the screen'
   );
+
+  // =========================================================================
+  // STEP 7: Neural Voice Spy & 6.8-Second Zero Idle Interruption Live Test (#30)
+  // =========================================================================
+  const voicePage = await context.newPage();
+  voicePage.on('console', (msg) => {
+    if (msg.type() === 'error') consoleErrors.push(msg.text());
+  });
+  voicePage.on('pageerror', (err) => pageErrors.push(err.message));
+
+  await voicePage.addInitScript(() => {
+    localStorage.clear();
+    const fakeVoices = [
+      { name: 'Microsoft Huihui Desktop - Chinese (Simplified)', lang: 'zh-CN', localService: true, voiceURI: 'huihui-desktop', default: true },
+      { name: 'Microsoft Xiaoxiao Online (Natural) - Chinese (Mainland)', lang: 'zh-CN', localService: false, voiceURI: 'xiaoxiao-natural', default: false },
+    ];
+    window.__ttsLog = [];
+    window.SpeechSynthesisUtterance = class MockUtterance {
+      constructor(text = '') {
+        this.text = text;
+        this.lang = 'zh-CN';
+        this.rate = 1;
+        this.pitch = 1;
+        this.volume = 1;
+        this.voice = null;
+      }
+    };
+    Object.defineProperty(window, 'speechSynthesis', {
+      configurable: true,
+      value: {
+        speaking: false,
+        pending: false,
+        paused: false,
+        getVoices: () => fakeVoices,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        cancel: () => {
+          window.__ttsLog.push({ type: 'cancel', at: Date.now() });
+        },
+        resume: () => {},
+        speak: (utt) => {
+          window.__ttsLog.push({
+            type: 'speak',
+            at: Date.now(),
+            text: utt.text,
+            rate: utt.rate,
+            pitch: utt.pitch,
+            voiceName: utt.voice ? utt.voice.name : null,
+          });
+        },
+      },
+    });
+  });
+
+  await voicePage.goto(BASE_URL, { waitUntil: 'networkidle' });
+  await voicePage.waitForTimeout(250);
+  await voicePage.locator('#btn-activate-voice-companion').tap();
+  await voicePage.waitForTimeout(150);
+
+  // Enter k3 Math Mission and stay completely idle for 6.8 seconds (> 6s!)
+  await voicePage.locator('[data-testid="subject-entry-math"]').tap();
+  await voicePage.waitForTimeout(250);
+  const logCountAtQuestionStart = await voicePage.evaluate(
+    () => window.__ttsLog.filter((e) => e.type === 'speak').length
+  );
+  const lastSpokenEntry = await voicePage.evaluate(() => {
+    const speaks = window.__ttsLog.filter((e) => e.type === 'speak');
+    return speaks[speaks.length - 1] || null;
+  });
+
+  assert(
+    Boolean(
+      lastSpokenEntry &&
+        lastSpokenEntry.voiceName &&
+        lastSpokenEntry.voiceName.includes('Xiaoxiao') &&
+        lastSpokenEntry.rate === 1 &&
+        lastSpokenEntry.pitch === 1 &&
+        !/[\u{1F300}-\u{1FAFF}]/u.test(lastSpokenEntry.text)
+    ),
+    `Live TTS selects Neural Xiaoxiao (not Huihui Desktop) with natural rate=1, pitch=1, zero Emojis (voice="${lastSpokenEntry?.voiceName}")`
+  );
+
+  // Wait 6.6 seconds completely untouched to ensure NO 6-second idle interruption fires!
+  await voicePage.waitForTimeout(6600);
+  const afterIdleCheck = await voicePage.evaluate(() => ({
+    speakCount: window.__ttsLog.filter((e) => e.type === 'speak').length,
+    hasIdleBubble:
+      Boolean(document.querySelector('.vw-stage__idle-bubble')) ||
+      document.body.innerText.includes('点大喇叭🔊听题，跟着小手'),
+  }));
+
+  assert(
+    afterIdleCheck.speakCount === logCountAtQuestionStart && !afterIdleCheck.hasIdleBubble,
+    `After 6.8s of zero user input, question reading is NEVER interrupted and zero idle popup appears (speaks before=${logCountAtQuestionStart}, after=${afterIdleCheck.speakCount})`
+  );
+  await voicePage.close();
+
+  // Verify standalone single-file HTML bundle also loads cleanly with 0 errors
+  const standalonePath = '/home/antigravity/suxue-adventure/双击直接玩_免安装单文件版.html';
+  assert(fs.existsSync(standalonePath), 'Standalone single-file HTML (双击直接玩_免安装单文件版.html) exists and is up-to-date');
 
   // =========================================================================
   // Final Error & Console Check

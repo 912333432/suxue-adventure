@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Eye, Play, Users, X } from 'lucide-react';
+import { Eye, Play, Users, Volume2, X } from 'lucide-react';
 import { getTodayDateKey } from '../store';
 import {
   AudioController,
@@ -9,6 +9,10 @@ import {
   SUBJECT_META,
   SubjectId,
 } from '../types';
+import {
+  classifyVoiceQuality,
+  ShellAudioController,
+} from './useAudioController';
 
 interface ParentDashboardModalProps {
   open: boolean;
@@ -17,7 +21,7 @@ interface ParentDashboardModalProps {
   totalVehiclesCount: number;
   totalCitiesCount: number;
   totalHeroesCount: number;
-  audio: AudioController;
+  audio: AudioController | ShellAudioController;
   onClose: () => void;
   onSwitchProfile: (profileId: string) => void;
   onStartReviewRecord: (profileId: string, record: MistakeRecord) => void;
@@ -26,6 +30,12 @@ interface ParentDashboardModalProps {
 }
 
 const SUBJECT_KEYS: SubjectId[] = ['math', 'chinese', 'english', 'jiangsu'];
+
+function isShellAudio(
+  audio: AudioController | ShellAudioController
+): audio is ShellAudioController {
+  return 'availableZhVoices' in audio && 'setPreferredZhVoiceURI' in audio;
+}
 
 export const ParentDashboardModal: React.FC<ParentDashboardModalProps> = ({
   open,
@@ -69,6 +79,8 @@ export const ParentDashboardModal: React.FC<ParentDashboardModalProps> = ({
   );
   const overallAccuracy =
     totalAnswered > 0 ? Math.round((totalFirstCorrect / totalAnswered) * 100) : null;
+
+  const shellAudio = isShellAudio(audio) ? audio : null;
 
   return (
     <div
@@ -273,6 +285,76 @@ export const ParentDashboardModal: React.FC<ParentDashboardModalProps> = ({
                 })}
               </div>
             )}
+          </section>
+
+          {/* Voice Companion Natural Voice Selector & Preview Card */}
+          <section className="parent-section parent-voice-card" aria-label="语音伴读音色选择">
+            <div className="parent-section-head-row">
+              <h3 className="parent-section-title">🎙️ 语音伴读音色选择 + 试听</h3>
+              {shellAudio && (
+                <span className="voice-active-chip" title={shellAudio.activeZhVoiceName}>
+                  当前：{shellAudio.activeZhVoiceName}
+                </span>
+              )}
+            </div>
+
+            {shellAudio && (
+              <div className="parent-voice-controls">
+                <label htmlFor="select-parent-zh-voice" className="voice-select-label">
+                  切换中文伴读音色（已自动优先真人自然语音，排后传统离线机械音）：
+                </label>
+                <select
+                  id="select-parent-zh-voice"
+                  className="parent-voice-select"
+                  value={shellAudio.preferredZhVoiceURI}
+                  onChange={(e) => {
+                    const nextUri = e.target.value;
+                    shellAudio.setPreferredZhVoiceURI(nextUri);
+                    shellAudio.previewZhVoice(nextUri);
+                  }}
+                >
+                  <option value="">
+                    ✨ 智能优选最佳真人音色（推荐）
+                  </option>
+                  {shellAudio.availableZhVoices.map((v) => {
+                    const uri = v.voiceURI || v.name;
+                    const tier = classifyVoiceQuality(v);
+                    const prefix =
+                      tier === 'neural'
+                        ? '🌟 [自然真人] '
+                        : tier === 'enhanced'
+                        ? '☁️ [清晰语音] '
+                        : '⚙️ [传统离线] ';
+                    return (
+                      <option key={uri} value={uri}>
+                        {prefix}
+                        {v.name}
+                      </option>
+                    );
+                  })}
+                </select>
+
+                <button
+                  type="button"
+                  id="btn-parent-preview-voice"
+                  className="shell-btn shell-btn-secondary full-width-btn"
+                  onClick={() => {
+                    audio.playSfx('tap');
+                    shellAudio.previewZhVoice();
+                  }}
+                >
+                  <Volume2 size={18} />
+                  <span>试听当前伴读音色</span>
+                </button>
+              </div>
+            )}
+
+            <p className="parent-voice-edge-tip">
+              💡 <strong>Windows 自然真人音色小贴士：</strong>在 Windows 电脑上使用{' '}
+              <strong>Microsoft Edge 浏览器</strong>打开（右键单文件网页 → 打开方式 →
+              Microsoft Edge），可自动启用微软<strong>「晓晓 / 晓双童声」</strong>
+              神经网络真人级自然语音，彻底告别传统机械电子音！
+            </p>
           </section>
 
           {/* Eye-care preview & profile manager shortcuts */}

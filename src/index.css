@@ -1469,3 +1469,69 @@ button {
   line-height: 1.55;
   color: #064E3B;
 }
+
+/* ==========================================================================
+   Parent Dashboard Natural Voice Selector & Preview Card
+   ========================================================================== */
+
+.parent-voice-card {
+  padding: 12px;
+  border-radius: 16px;
+  background: #F8FAFC;
+  border: 1.5px solid #CBD5E1;
+  gap: 10px;
+}
+
+.voice-active-chip {
+  max-width: 100%;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #E0F2FE;
+  color: #0369A1;
+  font-size: 11px;
+  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.parent-voice-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.voice-select-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-body);
+  line-height: 1.4;
+}
+
+.parent-voice-select {
+  width: 100%;
+  max-width: 100%;
+  min-height: 48px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  border: 1.5px solid #94A3B8;
+  background: #FFFFFF;
+  color: var(--ink-strong);
+  font-size: 13px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.parent-voice-edge-tip {
+  margin: 0;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: #EFF6FF;
+  border: 1px solid #BFDBFE;
+  color: #1E3A8A;
+  font-size: 12px;
+  line-height: 1.5;
+}
+

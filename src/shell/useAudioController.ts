@@ -1,14 +1,176 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AudioController } from '../types';
 
 const AUDIO_MUTE_STORAGE_KEY = 'suxue_audio_muted_v1';
+const PREFERRED_ZH_VOICE_KEY = 'suxue_preferred_zh_voice_v1';
+
+export interface VoiceCandidate {
+  name: string;
+  lang: string;
+  localService?: boolean;
+  voiceURI?: string;
+  default?: boolean;
+}
 
 export interface ShellAudioController extends AudioController {
   voiceUnlocked: boolean;
   lastSpokenText: string;
   lastSpokenProfileId: string | null;
+  availableZhVoices: SpeechSynthesisVoice[];
+  preferredZhVoiceURI: string;
+  activeZhVoiceName: string;
+  setPreferredZhVoiceURI: (uri: string) => void;
+  previewZhVoice: (uriOverride?: string) => void;
   activateVoiceCompanion: (welcomeText?: string, profileId?: string) => void;
   resetForProfile: (profileId: string, welcomeText?: string) => void;
+}
+
+/**
+ * Strips all Emoji, pictographs, variation selectors, and decorative box/arrow
+ * symbols before passing text to SpeechSynthesisUtterance so TTS engines never
+ * read out literal symbol names like "包装盒", "扬声器", "直接命中", or "向右箭头",
+ * while preserving math operators (+, -, ×, ÷, =) and natural punctuation pauses.
+ */
+export function sanitizeSpeechText(text: string): string {
+  if (!text) return '';
+  return text
+    // Turn directional arrows into a natural comma pause
+    .replace(/[→←↑↓↔⇒⇐➜➡⟶]/g, '，')
+    // Strip Unicode Extended Pictographic & Emoji presentation characters
+    .replace(/\p{Extended_Pictographic}/gu, '')
+    .replace(/\p{Emoji_Presentation}/gu, '')
+    // Strip emoji skin-tone modifiers, variation selectors, ZWJ, keycap enclosing mark, flags
+    .replace(/[\uFE00-\uFE0F\u200D\u20E3]/g, '')
+    .replace(/[\u{1F3FB}-\u{1F3FF}\u{1F1E6}-\u{1F1FF}]/gu, '')
+    // Strip misc dingbats, geometric shapes, Supplemental Symbols & Pictographs
+    .replace(/[\u25A0-\u27BF\u2B00-\u2BFF]/g, '')
+    .replace(/[\u{1F000}-\u{1FAFF}]/gu, '')
+    // Clean up repeated punctuation created when an emoji sat next to a comma/space
+    .replace(/，\s*([，。！？；：,.!?;:])/g, '$1')
+    .replace(/[ \t]+/g, ' ')
+    .trim();
+}
+
+function isLanguageMatch(voiceLangRaw: string, targetLang: 'zh-CN' | 'en-US'): boolean {
+  const vLang = (voiceLangRaw || '').toLowerCase().replace(/_/g, '-');
+  if (targetLang === 'zh-CN') {
+    return vLang.startsWith('zh') || vLang.startsWith('cmn');
+  }
+  return vLang.startsWith('en');
+}
+
+export function classifyVoiceQuality(
+  voice: VoiceCandidate
+): 'neural' | 'enhanced' | 'legacy' {
+  const name = voice.name || '';
+  if (
+    /natural|neural|xiaoxiao|xiaoshuang|xiaoyi|yunxi|xiaoyou|xiaochen|xiaohan|jenny|aria|\bana\b|晓晓|晓双|晓伊|云希/i.test(
+      name
+    )
+  ) {
+    return 'neural';
+  }
+  if (
+    /desktop|huihui|kangkang|yaoyao|zira|david|hazel|espeak|慧慧|康康|瑶瑶/i.test(
+      name
+    )
+  ) {
+    return 'legacy';
+  }
+  return 'enhanced';
+}
+
+export function scoreVoice(
+  voice: VoiceCandidate,
+  lang: 'zh-CN' | 'en-US' = 'zh-CN'
+): number {
+  const name = voice.name || '';
+  const vLang = (voice.lang || '').toLowerCase().replace(/_/g, '-');
+  const targetLower = lang.toLowerCase();
+
+  let score = 0;
+
+  // Locale precision bonus (prefer Mainland Mandarin zh-CN over zh-TW / Cantonese zh-HK)
+  if (vLang === targetLower) {
+    score += 25;
+  } else if (lang === 'zh-CN' && (vLang.includes('hk') || vLang.includes('yue'))) {
+    score -= 45;
+  }
+
+  // Tier 1 (+120): Neural / Natural human-grade voices
+  const isNeural =
+    /natural|neural|xiaoxiao|xiaoshuang|xiaoyi|yunxi|xiaoyou|xiaochen|xiaohan|jenny|aria|\bana\b|晓晓|晓双|晓伊|云希/i.test(
+      name
+    );
+  if (isNeural) {
+    score += 120;
+    if (lang === 'zh-CN') {
+      if (/xiaoxiao|晓晓/i.test(name)) score += 36;
+      else if (/xiaoshuang|晓双/i.test(name)) score += 35;
+      else if (/xiaoyi|晓伊/i.test(name)) score += 30;
+      else if (/yunxi|云希/i.test(name)) score += 26;
+      else if (/xiao/i.test(name)) score += 18;
+    } else {
+      if (/jenny/i.test(name)) score += 36;
+      else if (/\bana\b/i.test(name)) score += 35;
+      else if (/aria/i.test(name)) score += 30;
+    }
+  }
+
+  // Tier 2 (+70): High-quality Google / Apple / Siri / Enhanced voices
+  if (
+    /google\s*普通话|google\s*国语|google\s*us\s*english|google|tingting|ting-ting|meijia|samantha|premium|enhanced|siri/i.test(
+      name
+    )
+  ) {
+    score += 70;
+  }
+
+  // Cloud / online voice bonus (+30)
+  if (voice.localService === false) {
+    score += 30;
+  }
+
+  // Heavy penalty (-120) for legacy Windows SAPI5 / robotic offline voices
+  if (
+    /desktop|huihui|kangkang|yaoyao|zira|david|hazel|espeak|慧慧|康康|瑶瑶/i.test(
+      name
+    )
+  ) {
+    score -= 120;
+  }
+
+  return score;
+}
+
+/**
+ * Selects the most natural, human-sounding voice for the requested language,
+ * strongly prioritizing Neural/Natural voices (e.g. Edge Xiaoxiao / Xiaoshuang / Jenny)
+ * and cloud voices (e.g. Google 普通话 / Apple Tingting) while relegating legacy
+ * Windows SAPI5 robotic voices (Huihui / Kangkang / Yaoyao / Desktop) to last resort.
+ */
+export function selectBestVoice<T extends VoiceCandidate>(
+  voices: readonly T[],
+  lang: 'zh-CN' | 'en-US' = 'zh-CN'
+): T | null {
+  if (!voices || voices.length === 0) return null;
+
+  const matching = voices.filter((v) => isLanguageMatch(v.lang, lang));
+  if (matching.length === 0) return null;
+
+  let best = matching[0];
+  let bestScore = scoreVoice(best, lang);
+
+  for (let i = 1; i < matching.length; i += 1) {
+    const candidate = matching[i];
+    const candidateScore = scoreVoice(candidate, lang);
+    if (candidateScore > bestScore) {
+      best = candidate;
+      bestScore = candidateScore;
+    }
+  }
+
+  return best;
 }
 
 function detectDefaultLang(text: string): 'zh-CN' | 'en-US' {
@@ -28,6 +190,29 @@ export function useAudioController(): ShellAudioController {
     }
   });
 
+  const [preferredZhVoiceURI, setPreferredZhVoiceURIState] = useState<string>(
+    () => {
+      try {
+        return localStorage.getItem(PREFERRED_ZH_VOICE_KEY) ?? '';
+      } catch {
+        return '';
+      }
+    }
+  );
+
+  const [availableVoices, setAvailableVoices] = useState<SpeechSynthesisVoice[]>(
+    () => {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        try {
+          return window.speechSynthesis.getVoices?.() ?? [];
+        } catch {
+          return [];
+        }
+      }
+      return [];
+    }
+  );
+
   const [voiceUnlocked, setVoiceUnlocked] = useState<boolean>(false);
   const [lastSpokenText, setLastSpokenText] = useState<string>('');
   const [lastSpokenProfileId, setLastSpokenProfileId] = useState<string | null>(
@@ -35,6 +220,85 @@ export function useAudioController(): ShellAudioController {
   );
   const currentProfileIdRef = useRef<string | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
+
+  // Listen for asynchronous voice list loading (critical for Edge Online Natural & Chrome Google voices)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      return;
+    }
+    const synth = window.speechSynthesis;
+    const syncVoices = () => {
+      try {
+        const list = synth.getVoices?.() ?? [];
+        if (list.length > 0) {
+          setAvailableVoices([...list]);
+        }
+      } catch {
+        // Ignore
+      }
+    };
+
+    syncVoices();
+
+    if (typeof synth.addEventListener === 'function') {
+      synth.addEventListener('voiceschanged', syncVoices);
+      return () => {
+        synth.removeEventListener('voiceschanged', syncVoices);
+      };
+    } else {
+      const prevHandler = synth.onvoiceschanged;
+      synth.onvoiceschanged = syncVoices;
+      return () => {
+        synth.onvoiceschanged = prevHandler;
+      };
+    }
+  }, []);
+
+  const availableZhVoices = useMemo(() => {
+    const zhList = availableVoices.filter((v) => isLanguageMatch(v.lang, 'zh-CN'));
+    return [...zhList].sort(
+      (a, b) => scoreVoice(b, 'zh-CN') - scoreVoice(a, 'zh-CN')
+    );
+  }, [availableVoices]);
+
+  const setPreferredZhVoiceURI = useCallback((uri: string) => {
+    setPreferredZhVoiceURIState(uri);
+    try {
+      if (uri) {
+        localStorage.setItem(PREFERRED_ZH_VOICE_KEY, uri);
+      } else {
+        localStorage.removeItem(PREFERRED_ZH_VOICE_KEY);
+      }
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, []);
+
+  const resolveVoiceForUtterance = useCallback(
+    (
+      voices: SpeechSynthesisVoice[],
+      lang: 'zh-CN' | 'en-US',
+      uriOverride?: string
+    ): SpeechSynthesisVoice | null => {
+      if (!voices || voices.length === 0) return null;
+      if (lang === 'zh-CN') {
+        const wantedUri = uriOverride !== undefined ? uriOverride : preferredZhVoiceURI;
+        if (wantedUri) {
+          const manual = voices.find(
+            (v) => v.voiceURI === wantedUri || v.name === wantedUri
+          );
+          if (manual) return manual;
+        }
+      }
+      return selectBestVoice(voices, lang);
+    },
+    [preferredZhVoiceURI]
+  );
+
+  const activeZhVoiceName = useMemo(() => {
+    const chosen = resolveVoiceForUtterance(availableVoices, 'zh-CN');
+    return chosen ? chosen.name : '系统默认自然语音';
+  }, [availableVoices, resolveVoiceForUtterance]);
 
   const getAudioContext = useCallback((): AudioContext | null => {
     if (typeof window === 'undefined') return null;
@@ -61,14 +325,19 @@ export function useAudioController(): ShellAudioController {
       text: string,
       lang?: 'zh-CN' | 'en-US',
       slow = false,
-      forceUnmuted = false
+      forceUnmuted = false,
+      voiceUriOverride?: string
     ) => {
       if ((!forceUnmuted && muted) || !text) return;
-      const resolvedLang = lang ?? detectDefaultLang(text);
-      setLastSpokenText(text);
+      const sanitized = sanitizeSpeechText(text);
+      const displayCaption = sanitized || text.trim();
+      const resolvedLang = lang ?? detectDefaultLang(sanitized || text);
+
+      setLastSpokenText(displayCaption);
       setLastSpokenProfileId(currentProfileIdRef.current);
 
       if (
+        !sanitized ||
         typeof window === 'undefined' ||
         !('speechSynthesis' in window) ||
         typeof SpeechSynthesisUtterance === 'undefined'
@@ -77,20 +346,29 @@ export function useAudioController(): ShellAudioController {
       }
       try {
         window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(text);
+        const utterance = new SpeechSynthesisUtterance(sanitized);
         utterance.lang = resolvedLang;
-        // Kid-friendly clear rate: 0.92 normal, 0.82 slow scaffold hint
-        utterance.rate = slow ? 0.82 : resolvedLang === 'en-US' ? 0.9 : 0.92;
-        utterance.pitch = 1.05;
+        // Natural undistorted prosody: 1.0 normal, 0.9 slow scaffold, pitch strictly 1.0
+        utterance.rate = slow ? 0.9 : 1.0;
+        utterance.pitch = 1.0;
 
-        const voices = window.speechSynthesis.getVoices?.() ?? [];
-        if (voices.length > 0) {
-          const langPrefix = resolvedLang.toLowerCase().split('-')[0];
-          const matchedVoice =
-            voices.find((v) => v.lang.toLowerCase() === resolvedLang.toLowerCase()) ||
-            voices.find((v) => v.lang.toLowerCase().startsWith(langPrefix));
-          if (matchedVoice) {
+        const liveVoices =
+          window.speechSynthesis.getVoices?.() ?? availableVoices;
+        const matchedVoice = resolveVoiceForUtterance(
+          liveVoices.length > 0 ? liveVoices : availableVoices,
+          resolvedLang,
+          voiceUriOverride
+        );
+        if (matchedVoice) {
+          try {
             utterance.voice = matchedVoice;
+          } catch {
+            // In headless tests where getVoices() returns plain mock objects instead of native WebIDL SpeechSynthesisVoice
+            (
+              utterance as unknown as {
+                __selectedVoice?: SpeechSynthesisVoice;
+              }
+            ).__selectedVoice = matchedVoice;
           }
         }
 
@@ -99,7 +377,7 @@ export function useAudioController(): ShellAudioController {
         // Safe fallback in headless environments
       }
     },
-    [muted]
+    [muted, availableVoices, resolveVoiceForUtterance]
   );
 
   const speak = useCallback(
@@ -107,6 +385,28 @@ export function useAudioController(): ShellAudioController {
       speakInternal(text, lang, slow, false);
     },
     [speakInternal]
+  );
+
+  const previewZhVoice = useCallback(
+    (uriOverride?: string) => {
+      if (muted) {
+        setMuted(false);
+        try {
+          localStorage.setItem(AUDIO_MUTE_STORAGE_KEY, 'false');
+        } catch {
+          // Ignore
+        }
+      }
+      setVoiceUnlocked(true);
+      speakInternal(
+        '小朋友你好！欢迎来到苏学奇遇记，我们一起开心探索江苏十三城吧！',
+        'zh-CN',
+        false,
+        true,
+        uriOverride
+      );
+    },
+    [muted, speakInternal]
   );
 
   const playSfxInternal = useCallback(
@@ -121,21 +421,21 @@ export function useAudioController(): ShellAudioController {
       try {
         const now = ctx.currentTime;
 
-        const playTone = (
+        // Soft pure-sine wooden marimba overtones (low gain 0.04~0.058, zero harsh triangle buzz)
+        const playSineMarimba = (
           freq: number,
           startOffset: number,
           duration: number,
-          type: OscillatorType = 'sine',
-          peakGain = 0.09
+          peakGain = 0.048
         ) => {
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
-          osc.type = type;
+          osc.type = 'sine';
           osc.frequency.setValueAtTime(freq, now + startOffset);
           gain.gain.setValueAtTime(0.0001, now + startOffset);
           gain.gain.exponentialRampToValueAtTime(
             peakGain,
-            now + startOffset + 0.015
+            now + startOffset + 0.016
           );
           gain.gain.exponentialRampToValueAtTime(
             0.0001,
@@ -149,29 +449,29 @@ export function useAudioController(): ShellAudioController {
 
         switch (kind) {
           case 'tap':
-            playTone(540, 0, 0.07, 'sine', 0.07);
-            playTone(720, 0.03, 0.06, 'sine', 0.05);
+            playSineMarimba(587.33, 0, 0.075, 0.042);
+            playSineMarimba(880.0, 0.02, 0.055, 0.022);
             break;
           case 'hint':
-            playTone(392.0, 0, 0.16, 'sine', 0.08);
-            playTone(523.25, 0.12, 0.24, 'triangle', 0.08);
+            playSineMarimba(440.0, 0, 0.17, 0.045);
+            playSineMarimba(587.33, 0.11, 0.24, 0.048);
             break;
           case 'success':
-            playTone(523.25, 0, 0.12, 'triangle', 0.09);
-            playTone(659.25, 0.08, 0.14, 'triangle', 0.09);
-            playTone(783.99, 0.16, 0.22, 'triangle', 0.1);
+            playSineMarimba(523.25, 0, 0.13, 0.046);
+            playSineMarimba(659.25, 0.08, 0.15, 0.05);
+            playSineMarimba(783.99, 0.16, 0.24, 0.055);
             break;
           case 'unlock':
-            playTone(523.25, 0, 0.11, 'triangle', 0.08);
-            playTone(659.25, 0.08, 0.11, 'triangle', 0.08);
-            playTone(783.99, 0.16, 0.12, 'triangle', 0.09);
-            playTone(1046.5, 0.25, 0.3, 'sine', 0.11);
+            playSineMarimba(523.25, 0, 0.12, 0.044);
+            playSineMarimba(659.25, 0.08, 0.12, 0.048);
+            playSineMarimba(783.99, 0.16, 0.14, 0.052);
+            playSineMarimba(1046.5, 0.25, 0.3, 0.056);
             break;
           case 'fanfare':
-            playTone(523.25, 0, 0.12, 'triangle', 0.09);
-            playTone(698.46, 0.1, 0.12, 'triangle', 0.09);
-            playTone(880.0, 0.2, 0.14, 'triangle', 0.1);
-            playTone(1046.5, 0.32, 0.38, 'triangle', 0.12);
+            playSineMarimba(523.25, 0, 0.12, 0.046);
+            playSineMarimba(698.46, 0.1, 0.13, 0.05);
+            playSineMarimba(880.0, 0.2, 0.15, 0.054);
+            playSineMarimba(1046.5, 0.31, 0.36, 0.058);
             break;
         }
       } catch {
@@ -260,6 +560,11 @@ export function useAudioController(): ShellAudioController {
       voiceUnlocked,
       lastSpokenText,
       lastSpokenProfileId,
+      availableZhVoices,
+      preferredZhVoiceURI,
+      activeZhVoiceName,
+      setPreferredZhVoiceURI,
+      previewZhVoice,
       activateVoiceCompanion,
       resetForProfile,
     }),
@@ -271,6 +576,11 @@ export function useAudioController(): ShellAudioController {
       voiceUnlocked,
       lastSpokenText,
       lastSpokenProfileId,
+      availableZhVoices,
+      preferredZhVoiceURI,
+      activeZhVoiceName,
+      setPreferredZhVoiceURI,
+      previewZhVoice,
       activateVoiceCompanion,
       resetForProfile,
     ]

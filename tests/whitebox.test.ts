@@ -1,8 +1,16 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { K2_QUESTIONS } from '../src/data/k2';
 import { G36_QUESTIONS, JIANGSU_CITIES } from '../src/data/g36';
 import { VEHICLES_CATALOG } from '../src/modes/vehicles';
 import { HEROES_CATALOG } from '../src/modes/heroes';
+import {
+  sanitizeSpeechText,
+  scoreVoice,
+  selectBestVoice,
+  VoiceCandidate,
+} from '../src/shell/useAudioController';
 import {
   applyCompleteQuestion,
   BASE_FIRST_TRY_STARS,
@@ -519,6 +527,66 @@ describe('White-box QA Verification Suite — 苏学奇遇记', () => {
       const previewed = openEyeCarePreview(state);
       expect(previewed.overlayVisible).toBe(true);
       expect(dismissEyeCareOverlay(previewed).overlayVisible).toBe(false);
+    });
+  });
+
+  describe('5. Natural Neural Voice Selection, Emoji Stripping & 6s Idle Removal (#30)', () => {
+    it('selectBestVoice prioritizes Neural/Natural voices (Xiaoxiao/Xiaoshuang/Jenny) and penalizes Windows SAPI5 Desktop robotic voices', () => {
+      const windowsVoices: VoiceCandidate[] = [
+        { name: 'Microsoft Huihui Desktop - Chinese (Simplified)', lang: 'zh-CN', localService: true },
+        { name: 'Microsoft Kangkang Desktop - Chinese (Simplified)', lang: 'zh-CN', localService: true },
+        { name: 'Microsoft Yaoyao - Chinese (Simplified, PRC)', lang: 'zh-CN', localService: true },
+        { name: 'Google 普通话（中国大陆）', lang: 'zh-CN', localService: false },
+        { name: 'Microsoft Xiaoxiao Online (Natural) - Chinese (Mainland)', lang: 'zh-CN', localService: false },
+        { name: 'Microsoft Zira Desktop - English (United States)', lang: 'en-US', localService: true },
+        { name: 'Microsoft Jenny Online (Natural) - English (United States)', lang: 'en-US', localService: false },
+      ];
+
+      const bestZh = selectBestVoice(windowsVoices, 'zh-CN');
+      expect(bestZh?.name).toContain('Xiaoxiao');
+      expect(scoreVoice(windowsVoices[4], 'zh-CN')).toBeGreaterThan(200);
+      expect(scoreVoice(windowsVoices[0], 'zh-CN')).toBeLessThan(0);
+
+      // Without Neural, Google/Apple enhanced beats SAPI5 Desktop
+      const chromeOnlyVoices = windowsVoices.filter((v) => !v.name.includes('Natural'));
+      expect(selectBestVoice(chromeOnlyVoices, 'zh-CN')?.name).toContain('Google 普通话');
+
+      // Offline fallback still returns legacy voice when nothing else is installed
+      const offlineOnly = [windowsVoices[0]];
+      expect(selectBestVoice(offlineOnly, 'zh-CN')?.name).toContain('Huihui');
+
+      // English Neural Jenny beats Zira Desktop
+      const bestEn = selectBestVoice(windowsVoices, 'en-US');
+      expect(bestEn?.name).toContain('Jenny');
+    });
+
+    it('sanitizeSpeechText strips all Emojis & decorative symbols while keeping math operators and punctuation', () => {
+      const raw = '🔊 巨无霸卡车🚚要送 3 顶⛑️安全帽 → 算一算 15 - 8 = 7，真棒🎉⭐👆！';
+      const cleaned = sanitizeSpeechText(raw);
+      expect(cleaned).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u);
+      expect(cleaned).not.toContain('🔊');
+      expect(cleaned).not.toContain('⛑');
+      expect(cleaned).not.toContain('👆');
+      expect(cleaned).toContain('15 - 8 = 7');
+      expect(cleaned).toContain('巨无霸卡车要送 3 顶安全帽');
+    });
+
+    it('guarantees 6-second idle interruption timer is 100% deleted from vehicles mode and audio uses natural pitch=1.0 & sine SFX', () => {
+      const vehiclesDir = path.resolve(__dirname, '../src/modes/vehicles');
+      for (const file of fs.readdirSync(vehiclesDir)) {
+        if (!file.endsWith('.ts') && !file.endsWith('.tsx') && !file.endsWith('.css')) continue;
+        const content = fs.readFileSync(path.join(vehiclesDir, file), 'utf8');
+        expect(content, `${file} must not retain idleHintActive`).not.toContain('idleHintActive');
+        expect(content, `${file} must not retain vw-stage__idle-bubble`).not.toContain('vw-stage__idle-bubble');
+        expect(content, `${file} must not retain 6000ms idle interruption`).not.toContain('}, 6000)');
+      }
+
+      const audioSrc = fs.readFileSync(
+        path.resolve(__dirname, '../src/shell/useAudioController.ts'),
+        'utf8'
+      );
+      expect(audioSrc).not.toContain('1.05');
+      expect(audioSrc).not.toContain("'triangle'");
     });
   });
 });

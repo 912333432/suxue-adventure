@@ -160,6 +160,12 @@ describe('Multi-Child Profile Store & LocalStorage Isolation', () => {
   });
 });
 
+import {
+  sanitizeSpeechText,
+  selectBestVoice,
+  VoiceCandidate,
+} from '../shell/useAudioController';
+
 describe('15-Minute Non-Locking Eye-Care Timer Logic', () => {
   it('parses ?eyecareSeconds query param and defaults to 900s', () => {
     expect(resolveEyeCareThresholdSeconds('')).toBe(DEFAULT_EYECARE_SECONDS);
@@ -189,3 +195,96 @@ describe('15-Minute Non-Locking Eye-Care Timer Logic', () => {
     expect(state.overlayVisible).toBe(true);
   });
 });
+
+describe('Natural Neural Voice Selection & Speech Text Sanitization', () => {
+  it('selects Microsoft Xiaoxiao Natural over legacy Windows SAPI5 Huihui/Kangkang/Yaoyao', () => {
+    const windowsEdgeVoices: VoiceCandidate[] = [
+      {
+        name: 'Microsoft Huihui - Chinese (Simplified, PRC)',
+        lang: 'zh-CN',
+        localService: true,
+      },
+      {
+        name: 'Microsoft Kangkang - Chinese (Simplified, PRC)',
+        lang: 'zh-CN',
+        localService: true,
+      },
+      {
+        name: 'Microsoft Yaoyao - Chinese (Simplified, PRC)',
+        lang: 'zh-CN',
+        localService: true,
+      },
+      {
+        name: 'Microsoft Yunxi Online (Natural) - Chinese (Mainland)',
+        lang: 'zh-CN',
+        localService: false,
+      },
+      {
+        name: 'Microsoft Xiaoxiao Online (Natural) - Chinese (Mainland)',
+        lang: 'zh-CN',
+        localService: false,
+      },
+    ];
+
+    const picked = selectBestVoice(windowsEdgeVoices, 'zh-CN');
+    expect(picked?.name).toBe(
+      'Microsoft Xiaoxiao Online (Natural) - Chinese (Mainland)'
+    );
+  });
+
+  it('selects Google 普通话 over Microsoft Huihui Desktop on Windows Chrome and Jenny Natural for English', () => {
+    const windowsChromeVoices: VoiceCandidate[] = [
+      {
+        name: 'Microsoft Huihui Desktop - Chinese (Simplified)',
+        lang: 'zh-CN',
+        localService: true,
+      },
+      {
+        name: 'Microsoft Zira Desktop - English (United States)',
+        lang: 'en-US',
+        localService: true,
+      },
+      {
+        name: 'Google 普通话（中国大陆）',
+        lang: 'zh-CN',
+        localService: false,
+      },
+      {
+        name: 'Microsoft Jenny Online (Natural) - English (United States)',
+        lang: 'en-US',
+        localService: false,
+      },
+    ];
+
+    expect(selectBestVoice(windowsChromeVoices, 'zh-CN')?.name).toBe(
+      'Google 普通话（中国大陆）'
+    );
+    expect(selectBestVoice(windowsChromeVoices, 'en-US')?.name).toBe(
+      'Microsoft Jenny Online (Natural) - English (United States)'
+    );
+  });
+
+  it('falls back gracefully to offline SAPI5 voice when completely offline with no cloud voices', () => {
+    const offlineOnly: VoiceCandidate[] = [
+      {
+        name: 'Microsoft Huihui Desktop - Chinese (Simplified)',
+        lang: 'zh-CN',
+        localService: true,
+      },
+    ];
+    expect(selectBestVoice(offlineOnly, 'zh-CN')?.name).toBe(
+      'Microsoft Huihui Desktop - Chinese (Simplified)'
+    );
+  });
+
+  it('strips all Emojis and decorative symbols while keeping math operators and punctuation pauses', () => {
+    const raw =
+      '🚜 小宝你好！📦 点大喇叭 🔊 听题，跟着 👆 小手算出 4 × 6 = 24，从 1 → 凑满 3 顶安全帽吧 ⭐！';
+    const cleaned = sanitizeSpeechText(raw);
+    expect(cleaned).not.toMatch(/[🚜📦🔊👆⭐→]/u);
+    expect(cleaned).toContain('小宝你好！');
+    expect(cleaned).toContain('4 × 6 = 24');
+    expect(cleaned).toContain('凑满 3 顶安全帽吧');
+  });
+});
+

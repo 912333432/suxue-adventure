@@ -146,10 +146,8 @@ export const MissionStage: React.FC<MissionStageProps> = ({
   const [assembleSlots, setAssembleSlots] = useState<(string | null)[]>([]);
   const [verifiedSlotIndices, setVerifiedSlotIndices] = useState<number[]>([]);
 
-  // Vehicle & idle hint animation states
+  // Vehicle animation state
   const [vehicleAnim, setVehicleAnim] = useState<VehicleAnimState>('idle');
-  const [idleHintActive, setIdleHintActive] = useState(false);
-  const [interactionTick, setInteractionTick] = useState(0);
 
   const audioRef = useRef(audio);
   audioRef.current = audio;
@@ -215,7 +213,6 @@ export const MissionStage: React.FC<MissionStageProps> = ({
     setNewlyUnlockedVehicleId(null);
     setSelectedBalanceIds([]);
     setVerifiedSlotIndices([]);
-    setIdleHintActive(false);
     setVehicleAnim('idle');
 
     const slotLen =
@@ -224,7 +221,7 @@ export const MissionStage: React.FC<MissionStageProps> = ({
         : 0;
     setAssembleSlots(Array.from({ length: slotLen }, () => null));
 
-    // Speak prompt + friendly non-reader operation guide
+    // Speak prompt + friendly non-reader operation guide uninterrupted
     const lang = currentQ.voiceLang ?? 'zh-CN';
     const baseVoice = currentQ.voiceText || currentQ.prompt;
     let spokenText = baseVoice;
@@ -249,48 +246,6 @@ export const MissionStage: React.FC<MissionStageProps> = ({
       if (animTimerRef.current) window.clearTimeout(animTimerRef.current);
     };
   }, []);
-
-  const registerUserTouch = () => {
-    setIdleHintActive(false);
-    setInteractionTick((t) => t + 1);
-  };
-
-  // 6-Second Idle Friendly Guidance (Red-line requirement #9)
-  useEffect(() => {
-    if (!currentQ || isSolved || isCoolingDown || sessionFinished) return;
-
-    const timer = window.setTimeout(() => {
-      setIdleHintActive(true);
-      setVehicleAnim('hint');
-
-      let reminder =
-        '宝贝别急，点黄色大喇叭可以再听一遍题目，点卡片上的小喇叭听一听吧！';
-      if (currentQ.interaction === 'balance') {
-        reminder =
-          selectedBalanceIds.length === 0
-            ? '宝贝看下面跳动的小手，点一点货物块帮工程车装货吧！'
-            : '货物装上车啦！点下面闪光的绿色大勾按钮发车检验吧！';
-      } else if (currentQ.interaction === 'assemble') {
-        const allFilled =
-          assembleSlots.length > 0 && assembleSlots.every((s) => s !== null);
-        reminder = allFilled
-          ? '车厢装满啦！快点下面闪光的绿色大勾发车吧！'
-          : '点货箱上的小喇叭可以听读音，点货箱就能装进上面闪光的空车厢哦！';
-      }
-      audioRef.current.speak(reminder, 'zh-CN');
-    }, 6000);
-
-    return () => window.clearTimeout(timer);
-  }, [
-    activeQuestionKey,
-    interactionTick,
-    isSolved,
-    isCoolingDown,
-    sessionFinished,
-    selectedBalanceIds.length,
-    assembleSlots,
-    currentQ,
-  ]);
 
   const shuffledAssembleOptions = useMemo(() => {
     if (!currentQ || currentQ.interaction !== 'assemble') return [];
@@ -402,7 +357,6 @@ export const MissionStage: React.FC<MissionStageProps> = ({
     if (isSolved) return;
     const firstTry = !hadMistake;
     setIsSolved(true);
-    setIdleHintActive(false);
     setVehicleAnim('celebrate');
 
     const expectedEarnedStars = currentEntry.isReviewVariant
@@ -452,7 +406,6 @@ export const MissionStage: React.FC<MissionStageProps> = ({
 
   // Speak question prompt manually
   const handleSpeakQuestion = () => {
-    registerUserTouch();
     audio.playSfx('tap');
     audio.speak(
       currentQ.voiceText || currentQ.prompt,
@@ -462,7 +415,6 @@ export const MissionStage: React.FC<MissionStageProps> = ({
 
   // Speak pure operation guide in Chinese
   const handleSpeakHowToPlay = () => {
-    registerUserTouch();
     audio.playSfx('tap');
     if (currentQ.interaction === 'balance') {
       audio.speak(
@@ -482,13 +434,12 @@ export const MissionStage: React.FC<MissionStageProps> = ({
     }
   };
 
-  //Speak individual option audio without submitting
+  // Speak individual option audio without submitting
   const handleSpeakOption = (
     e: React.MouseEvent,
     opt: QuestionOption
   ) => {
     e.stopPropagation();
-    registerUserTouch();
     audio.playSfx('tap');
     const text = opt.audioText || opt.label;
     audio.speak(text, currentQ.voiceLang ?? 'zh-CN');
@@ -496,7 +447,6 @@ export const MissionStage: React.FC<MissionStageProps> = ({
 
   // 1. CHOICE / STRATEGY HANDLER
   const handlePickChoice = (opt: QuestionOption) => {
-    registerUserTouch();
     if (
       isSolved ||
       isCoolingDown ||
@@ -540,7 +490,6 @@ export const MissionStage: React.FC<MissionStageProps> = ({
     lockedCombos.includes(currentBalanceSignature);
 
   const handleToggleBalanceBlock = (opt: QuestionOption) => {
-    registerUserTouch();
     if (isSolved || isCoolingDown || disabledOptionIds.includes(opt.id)) {
       return;
     }
@@ -564,7 +513,6 @@ export const MissionStage: React.FC<MissionStageProps> = ({
   };
 
   const handleVerifyBalance = () => {
-    registerUserTouch();
     if (isSolved || isCoolingDown) return;
 
     if (selectedBalanceIds.length === 0) {
@@ -628,7 +576,6 @@ export const MissionStage: React.FC<MissionStageProps> = ({
     allSlotsFilled && lockedCombos.includes(currentAssembleSignature);
 
   const handlePlaceAssembleOption = (opt: QuestionOption) => {
-    registerUserTouch();
     if (
       isSolved ||
       isCoolingDown ||
@@ -659,7 +606,6 @@ export const MissionStage: React.FC<MissionStageProps> = ({
   };
 
   const handleRemoveFromSlot = (slotIdx: number) => {
-    registerUserTouch();
     if (
       isSolved ||
       isCoolingDown ||
@@ -677,7 +623,6 @@ export const MissionStage: React.FC<MissionStageProps> = ({
   };
 
   const handleVerifyAssemble = () => {
-    registerUserTouch();
     if (isSolved || isCoolingDown) return;
 
     if (!allSlotsFilled) {
@@ -749,9 +694,6 @@ export const MissionStage: React.FC<MissionStageProps> = ({
     currentQ.options.every((o) => o.label.length <= 7);
 
   // Determine first unlocked candidate for bouncing hand guide
-  const firstAvailableChoiceId = currentQ.options.find(
-    (o) => !disabledOptionIds.includes(o.id)
-  )?.id;
   const firstAvailableBalanceId = currentQ.options.find(
     (o) =>
       !disabledOptionIds.includes(o.id) &&
@@ -775,9 +717,6 @@ export const MissionStage: React.FC<MissionStageProps> = ({
       ref={stageRootRef}
       className="vw-stage"
       data-testid="vehicle-mission-stage"
-      onClick={() => {
-        if (idleHintActive) setIdleHintActive(false);
-      }}
     >
       {/* Top Mission Navigation Bar */}
       <header className="vw-stage__topbar">
@@ -845,7 +784,6 @@ export const MissionStage: React.FC<MissionStageProps> = ({
                 type="button"
                 className="vw-stage__swap-veh"
                 onClick={() => {
-                  registerUserTouch();
                   setUseMyGarageVehicle((v) => !v);
                   audio.playSfx('tap');
                 }}
@@ -856,20 +794,16 @@ export const MissionStage: React.FC<MissionStageProps> = ({
         </div>
 
         <div
-          className={`vw-stage__veh-canvas ${
-            idleHintActive ? 'vw-idle-wiggle' : ''
-          }`}
+          className="vw-stage__veh-canvas"
           role="button"
           tabIndex={0}
           onClick={() => {
-            registerUserTouch();
             triggerShortVehicleAction();
             audio.playSfx('tap');
             audio.speak(stageVehicle.slogan, 'zh-CN');
           }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
-              registerUserTouch();
               triggerShortVehicleAction();
             }
           }}
@@ -880,12 +814,6 @@ export const MissionStage: React.FC<MissionStageProps> = ({
             primaryColor={stageColor}
             animState={vehicleAnim}
           />
-
-          {idleHintActive && !isSolved && (
-            <div className="vw-stage__idle-bubble">
-              👀 点大喇叭🔊听题，跟着小手👆点一点吧！
-            </div>
-          )}
         </div>
       </section>
 
@@ -894,9 +822,7 @@ export const MissionStage: React.FC<MissionStageProps> = ({
         <div className="vw-prompt-card__main">
           <button
             type="button"
-            className={`vw-big-speaker ${
-              idleHintActive ? 'vw-big-speaker--pulse' : ''
-            }`}
+            className="vw-big-speaker"
             onClick={handleSpeakQuestion}
             aria-label="朗读题目语音"
           >
@@ -973,7 +899,6 @@ export const MissionStage: React.FC<MissionStageProps> = ({
             question={currentQ}
             audio={audio}
             isCoolingDown={isCoolingDown}
-            onUserInteract={registerUserTouch}
           />
         </div>
       )}
@@ -1280,7 +1205,6 @@ export const MissionStage: React.FC<MissionStageProps> = ({
                     className="vw-assemble__clear-btn"
                     disabled={isCoolingDown}
                     onClick={() => {
-                      registerUserTouch();
                       audio.playSfx('tap');
                       setAssembleSlots((prev) =>
                         prev.map((id, idx) =>
@@ -1437,20 +1361,13 @@ export const MissionStage: React.FC<MissionStageProps> = ({
             const isLocked = disabledOptionIds.includes(opt.id);
             const isCorrectWinner =
               isSolved && opt.id === currentQ.correctAnswer;
-            const showIdleHand =
-              idleHintActive &&
-              !isSolved &&
-              !isCoolingDown &&
-              opt.id === firstAvailableChoiceId;
 
             return (
               <div
                 key={opt.id}
                 className={`vw-choice-card ${
                   isLocked ? 'vw-choice-card--locked' : ''
-                } ${isCorrectWinner ? 'vw-choice-card--correct' : ''} ${
-                  showIdleHand ? 'vw-glow-gold' : ''
-                }`}
+                } ${isCorrectWinner ? 'vw-choice-card--correct' : ''}`}
               >
                 <button
                   type="button"
@@ -1469,11 +1386,6 @@ export const MissionStage: React.FC<MissionStageProps> = ({
                   {isCorrectWinner && (
                     <span className="vw-choice-card__status vw-choice-card__status--win">
                       🌟 答对啦！
-                    </span>
-                  )}
-                  {showIdleHand && (
-                    <span className="vw-floating-hand" aria-hidden="true">
-                      👆
                     </span>
                   )}
                 </button>
