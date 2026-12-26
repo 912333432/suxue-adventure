@@ -1,0 +1,2394 @@
+/* ==========================================================================
+   江苏超级工程车战队 (VehicleWorld · k1 ~ g2)
+   390x844 Mobile Portrait · Eye-Caring High-Saturation Construction Theme
+   ========================================================================== */
+
+.vw-root {
+  width: 100%;
+  max-width: 100%;
+  min-height: 100%;
+  box-sizing: border-box;
+  overflow-x: hidden;
+  padding: 10px 12px 24px;
+  background: linear-gradient(
+    180deg,
+    #dbeafe 0%,
+    #e0f2fe 26%,
+    #fef9c3 68%,
+    #fef3c7 100%
+  );
+  color: #1e293b;
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC',
+    'Microsoft YaHei', sans-serif;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.vw-root *,
+.vw-root *::before,
+.vw-root *::after {
+  box-sizing: border-box;
+}
+
+.vw-root button {
+  font-family: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.vw-root button:disabled {
+  cursor: not-allowed;
+}
+
+/* ---------------- SVG & Mechanical Keyframe Animations ---------------- */
+
+@keyframes vw-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes vw-tread-march {
+  from {
+    stroke-dashoffset: 28;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes vw-engine-bob {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-2.2px);
+  }
+}
+
+@keyframes vw-celebrate-jump {
+  0%,
+  100% {
+    transform: translateY(0px) scale(1);
+  }
+  35% {
+    transform: translateY(-8px) scale(1.03);
+  }
+  65% {
+    transform: translateY(-3px) scale(1.01);
+  }
+}
+
+@keyframes vw-eye-blink {
+  0%,
+  45%,
+  51%,
+  100% {
+    transform: scaleY(1);
+  }
+  48% {
+    transform: scaleY(0.12);
+  }
+}
+
+@keyframes vw-siren-flash-red {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.22;
+  }
+}
+
+@keyframes vw-siren-flash-blue {
+  0%,
+  100% {
+    opacity: 0.22;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes vw-excavator-dig-arm {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  35% {
+    transform: rotate(14deg);
+  }
+  70% {
+    transform: rotate(-10deg);
+  }
+}
+
+@keyframes vw-excavator-scoop {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  40% {
+    transform: rotate(22deg);
+  }
+  75% {
+    transform: rotate(-24deg);
+  }
+}
+
+@keyframes vw-crane-hoist {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-14px);
+  }
+}
+
+@keyframes vw-crane-boom-wave {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(-5deg);
+  }
+}
+
+@keyframes vw-ladder-aim {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(-7deg);
+  }
+}
+
+@keyframes vw-water-shoot {
+  from {
+    stroke-dashoffset: 32;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes vw-mixer-spiral-scroll {
+  from {
+    transform: translateX(0px);
+  }
+  to {
+    transform: translateX(40px);
+  }
+}
+
+@keyframes vw-dump-tilt {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  45%,
+  70% {
+    transform: rotate(-23deg);
+  }
+}
+
+@keyframes vw-puff-float {
+  0% {
+    transform: translateY(0px) scale(0.85);
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateY(-12px) scale(1.25);
+    opacity: 0.15;
+  }
+}
+
+@keyframes vw-train-glide {
+  0%,
+  100% {
+    transform: translateX(0px);
+  }
+  50% {
+    transform: translateX(6px);
+  }
+}
+
+@keyframes vw-speed-streak {
+  0% {
+    transform: translateX(12px);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateX(-14px);
+    opacity: 0.2;
+  }
+}
+
+@keyframes vw-hand-tap {
+  0%,
+  100% {
+    transform: translateY(0px) scale(1);
+  }
+  50% {
+    transform: translateY(-6px) scale(1.14);
+  }
+}
+
+@keyframes vw-pulse-gold {
+  0%,
+  100% {
+    box-shadow: 0 4px 0 rgba(217, 119, 6, 0.28),
+      0 0 0 0 rgba(245, 158, 11, 0.55);
+  }
+  50% {
+    box-shadow: 0 4px 0 rgba(217, 119, 6, 0.28),
+      0 0 0 7px rgba(245, 158, 11, 0);
+  }
+}
+
+@keyframes vw-pulse-green {
+  0%,
+  100% {
+    box-shadow: 0 4px 0 #15803d, 0 0 0 0 rgba(34, 197, 94, 0.65);
+  }
+  50% {
+    box-shadow: 0 4px 0 #15803d, 0 0 0 8px rgba(34, 197, 94, 0);
+  }
+}
+
+@keyframes vw-wiggle {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-2.5deg);
+  }
+  75% {
+    transform: rotate(2.5deg);
+  }
+}
+
+@keyframes vw-speaker-zoom {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.12);
+  }
+}
+
+/* SVG Element Bindings */
+.vw-veh-svg {
+  width: 100%;
+  max-width: 268px;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+  overflow: visible;
+}
+
+.vw-veh-svg--compact {
+  max-width: 132px;
+}
+
+.vw-svg-wheel {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: vw-spin 4s linear infinite;
+}
+
+.vw-veh-svg--action .vw-svg-wheel,
+.vw-veh-svg--celebrate .vw-svg-wheel {
+  animation-duration: 0.95s;
+}
+
+.vw-svg-tread {
+  animation: vw-tread-march 1.3s linear infinite;
+}
+
+.vw-veh-svg--action .vw-svg-tread,
+.vw-veh-svg--celebrate .vw-svg-tread {
+  animation-duration: 0.45s;
+}
+
+.vw-svg-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: vw-eye-blink 4.2s ease-in-out infinite;
+}
+
+.vw-veh-body {
+  animation: vw-engine-bob 1.9s ease-in-out infinite;
+}
+
+.vw-veh-svg--celebrate .vw-veh-chassis {
+  animation: vw-celebrate-jump 0.85s ease-in-out infinite;
+}
+
+.vw-veh-svg--hint .vw-veh-chassis {
+  animation: vw-wiggle 0.65s ease-in-out infinite;
+}
+
+.vw-siren-red,
+.vw-svg-beacon {
+  animation: vw-siren-flash-red 0.75s ease-in-out infinite;
+}
+
+.vw-siren-blue {
+  animation: vw-siren-flash-blue 0.75s ease-in-out infinite;
+}
+
+/* Excavator Joints */
+.vw-excavator-boom {
+  animation: vw-excavator-dig-arm 3.6s ease-in-out infinite;
+}
+
+.vw-veh-svg--action .vw-excavator-boom,
+.vw-veh-svg--celebrate .vw-excavator-boom {
+  animation: vw-excavator-dig-arm 0.95s ease-in-out infinite;
+}
+
+.vw-veh-svg--action .vw-excavator-bucket,
+.vw-veh-svg--celebrate .vw-excavator-bucket {
+  animation: vw-excavator-scoop 0.95s ease-in-out infinite;
+}
+
+/* Crane Boom & Hook */
+.vw-crane-hook {
+  animation: vw-crane-hoist 2.8s ease-in-out infinite;
+}
+
+.vw-veh-svg--action .vw-crane-hook,
+.vw-veh-svg--celebrate .vw-crane-hook {
+  animation: vw-crane-hoist 0.95s ease-in-out infinite;
+}
+
+.vw-veh-svg--action .vw-crane-boom,
+.vw-veh-svg--celebrate .vw-crane-boom {
+  animation: vw-crane-boom-wave 1.1s ease-in-out infinite;
+}
+
+/* Firetruck Ladder & Water Stream */
+.vw-water-jet {
+  opacity: 0.25;
+  transition: opacity 0.2s ease;
+}
+
+.vw-veh-svg--action .vw-water-jet,
+.vw-veh-svg--celebrate .vw-water-jet {
+  opacity: 1;
+}
+
+.vw-water-jet path {
+  animation: vw-water-shoot 0.55s linear infinite;
+}
+
+.vw-veh-svg--action .vw-fire-ladder,
+.vw-veh-svg--celebrate .vw-fire-ladder {
+  animation: vw-ladder-aim 1s ease-in-out infinite;
+}
+
+/* Mixer Drum Spiral */
+.vw-mixer-stripes {
+  animation: vw-mixer-spiral-scroll 1.6s linear infinite;
+}
+
+.vw-veh-svg--action .vw-mixer-stripes,
+.vw-veh-svg--celebrate .vw-mixer-stripes {
+  animation-duration: 0.55s;
+}
+
+/* Dump Truck Bed */
+.vw-veh-svg--action .vw-dump-bed,
+.vw-veh-svg--celebrate .vw-dump-bed {
+  animation: vw-dump-tilt 1.3s ease-in-out infinite;
+}
+
+/* Roller Exhaust & Drum */
+.vw-svg-puff {
+  animation: vw-puff-float 1.6s ease-out infinite;
+}
+
+/* Highspeed Train */
+.vw-train-body {
+  animation: vw-train-glide 2s ease-in-out infinite;
+}
+
+.vw-speed-lines {
+  animation: vw-speed-streak 0.7s linear infinite;
+}
+
+/* ---------------- Reusable Gesture & Glow Helpers ---------------- */
+
+.vw-glow-gold {
+  animation: vw-pulse-gold 1.6s ease-in-out infinite;
+}
+
+.vw-glow-green {
+  animation: vw-pulse-green 1.5s ease-in-out infinite;
+}
+
+.vw-floating-hand {
+  position: absolute;
+  right: 8px;
+  bottom: 4px;
+  font-size: 22px;
+  line-height: 1;
+  pointer-events: none;
+  animation: vw-hand-tap 0.9s ease-in-out infinite;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.2));
+}
+
+.vw-floating-hand--card {
+  right: 8px;
+  bottom: 8px;
+  font-size: 24px;
+}
+
+.vw-hand-inline {
+  display: inline-block;
+  font-size: 22px;
+  line-height: 1;
+  margin-left: 4px;
+  animation: vw-hand-tap 0.9s ease-in-out infinite;
+}
+
+.vw-hand-mini {
+  display: inline-block;
+  font-size: 16px;
+  margin-left: 2px;
+  animation: vw-hand-tap 0.9s ease-in-out infinite;
+}
+
+.vw-idle-wiggle {
+  animation: vw-wiggle 0.65s ease-in-out infinite;
+}
+
+/* ---------------- Jiangsu Construction Site Banner ---------------- */
+
+.vw-site-banner {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+}
+
+.vw-site-banner__main {
+  flex: 1;
+  min-width: 0;
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: linear-gradient(135deg, #ffffff 0%, #fffbeb 100%);
+  border: 2px solid #f59e0b;
+  border-bottom-width: 4px;
+  border-radius: 16px;
+  text-align: left;
+  color: #1e293b;
+}
+
+.vw-site-banner__emoji {
+  font-size: 26px;
+  flex-shrink: 0;
+}
+
+.vw-site-banner__info {
+  flex: 1;
+  min-width: 0;
+}
+
+.vw-site-banner__top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.vw-site-banner__tag {
+  font-size: 11px;
+  font-weight: 800;
+  color: #b45309;
+  background: #fef3c7;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.vw-site-banner__city {
+  font-size: 11px;
+  font-weight: 700;
+  color: #0369a1;
+}
+
+.vw-site-banner__title {
+  font-size: 14px;
+  font-weight: 900;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vw-site-banner__audio {
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.vw-site-banner__switch {
+  min-height: 58px;
+  min-width: 68px;
+  padding: 6px 8px;
+  background: #fff7ed;
+  border: 2px solid #fb923c;
+  border-bottom-width: 4px;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #9a3412;
+  flex-shrink: 0;
+}
+
+/* ---------------- Home Hero Animated Vehicle Stage ---------------- */
+
+.vw-home-hero {
+  position: relative;
+  background: linear-gradient(
+    180deg,
+    #bae6fd 0%,
+    #e0f2fe 56%,
+    #fde68a 86%,
+    #fcd34d 100%
+  );
+  border: 2.5px solid #38bdf8;
+  border-bottom-width: 5px;
+  border-radius: 22px;
+  padding: 10px 12px 12px;
+  overflow: hidden;
+}
+
+.vw-home-hero__clouds {
+  position: absolute;
+  top: 6px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+  opacity: 0.72;
+  font-size: 20px;
+}
+
+.vw-home-hero__header {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.vw-home-hero__veh-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 2px solid #f59e0b;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 900;
+  color: #92400e;
+}
+
+.vw-home-hero__stats {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.vw-home-stat-chip {
+  background: #ffffff;
+  border: 2px solid #facc15;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 900;
+  color: #b45309;
+}
+
+.vw-home-stat-chip--streak {
+  border-color: #fb923c;
+  color: #c2410c;
+}
+
+.vw-home-hero__bubble {
+  position: relative;
+  z-index: 3;
+  margin-top: 6px;
+  background: #ffffff;
+  border: 2px solid #f59e0b;
+  border-radius: 14px;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #78350f;
+  text-align: center;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.08);
+}
+
+.vw-home-hero__stage {
+  position: relative;
+  z-index: 2;
+  padding: 2px 6px 0;
+  cursor: pointer;
+}
+
+.vw-home-hero__btns {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.vw-hero-btn {
+  min-height: 56px;
+  border-radius: 16px;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 900;
+  border: 2px solid transparent;
+  border-bottom-width: 4px;
+}
+
+.vw-hero-btn__icon {
+  font-size: 20px;
+}
+
+.vw-hero-btn--horn {
+  background: #ffffff;
+  border-color: #0284c7;
+  color: #0369a1;
+}
+
+.vw-hero-btn--garage {
+  background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);
+  border-color: #9a3412;
+  color: #ffffff;
+}
+
+.vw-hero-btn__count {
+  background: rgba(255, 255, 255, 0.24);
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+/* ---------------- K-2 Grade Quick Strip ---------------- */
+
+.vw-grade-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.vw-grade-pill {
+  min-height: 56px;
+  border-radius: 14px;
+  border: 2px solid #cbd5e1;
+  border-bottom-width: 4px;
+  background: rgba(255, 255, 255, 0.88);
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: #334155;
+}
+
+.vw-grade-pill--active {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+
+.vw-grade-pill__short {
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.vw-grade-pill__age {
+  font-size: 10px;
+  font-weight: 700;
+  opacity: 0.85;
+}
+
+/* ---------------- 4 Construction Mission Subject Grid ---------------- */
+
+.vw-section-heading {
+  font-size: 13px;
+  font-weight: 900;
+  color: #334155;
+  margin-bottom: 6px;
+  padding: 0 2px;
+}
+
+.vw-subject-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.vw-subject-card {
+  position: relative;
+  border: 2.5px solid #60a5fa;
+  border-bottom-width: 5px;
+  border-radius: 20px;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.vw-subject-card__hit {
+  width: 100%;
+  min-height: 112px;
+  padding: 10px 10px 10px 12px;
+  background: transparent;
+  border: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  text-align: left;
+}
+
+.vw-subject-card__icons {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.vw-subject-card__emoji {
+  font-size: 30px;
+  line-height: 1;
+}
+
+.vw-subject-card__subicon {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.vw-subject-card__title {
+  font-size: 16px;
+  font-weight: 900;
+  margin-top: 4px;
+}
+
+.vw-subject-card__desc {
+  font-size: 11px;
+  font-weight: 700;
+  color: #475569;
+}
+
+.vw-subject-card__progress {
+  margin-top: 4px;
+  background: rgba(255, 255, 255, 0.85);
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #334155;
+}
+
+.vw-mini-speaker {
+  min-width: 50px;
+  min-height: 50px;
+  border-radius: 14px;
+  border: 2px solid #cbd5e1;
+  background: rgba(255, 255, 255, 0.94);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 19px;
+  flex-shrink: 0;
+}
+
+.vw-subject-card__speaker {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+
+/* ---------------- Review Variant Retraining Camp Banner ---------------- */
+
+.vw-review-banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
+  border: 2.5px solid #fb923c;
+  border-bottom-width: 5px;
+  border-radius: 20px;
+  padding-right: 8px;
+}
+
+.vw-review-banner__hit {
+  flex: 1;
+  min-width: 0;
+  min-height: 70px;
+  background: transparent;
+  border: none;
+  padding: 10px 8px 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+
+.vw-review-banner__icon-box {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: #fed7aa;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+  flex-shrink: 0;
+}
+
+.vw-review-banner__badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #ffffff;
+}
+
+.vw-review-banner__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.vw-review-banner__title {
+  font-size: 15px;
+  font-weight: 900;
+  color: #9a3412;
+}
+
+.vw-review-banner__sub {
+  font-size: 12px;
+  font-weight: 700;
+  color: #c2410c;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+
+/* ---------------- Mission Stage & Top Bar ---------------- */
+
+.vw-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  width: 100%;
+}
+
+.vw-stage__topbar,
+.vw-garage__topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.vw-btn-back {
+  min-height: 56px;
+  padding: 0 12px;
+  border-radius: 16px;
+  background: #ffffff;
+  border: 2px solid #94a3b8;
+  border-bottom-width: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 900;
+  color: #1e293b;
+  flex-shrink: 0;
+}
+
+.vw-star-pill {
+  min-height: 48px;
+  padding: 0 12px;
+  border-radius: 16px;
+  background: #fef9c3;
+  border: 2px solid #f59e0b;
+  border-bottom-width: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 15px;
+  font-weight: 900;
+  color: #b45309;
+  flex-shrink: 0;
+}
+
+.vw-stage__progress-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.vw-badge-subject,
+.vw-badge-review {
+  display: inline-block;
+  max-width: 100%;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 900;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vw-badge-subject {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.vw-badge-review {
+  background: #ffedd5;
+  color: #c2410c;
+  border: 1.5px solid #fb923c;
+}
+
+.vw-stage__dots {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.vw-stage__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #cbd5e1;
+}
+
+.vw-stage__dot--done {
+  background: #22c55e;
+}
+
+.vw-stage__dot--active {
+  width: 18px;
+  background: #f59e0b;
+}
+
+.vw-stage__count {
+  font-size: 11px;
+  font-weight: 800;
+  color: #475569;
+  margin-left: 2px;
+}
+
+/* Stage Vehicle Header */
+.vw-stage__hero {
+  background: linear-gradient(180deg, #bae6fd 0%, #e0f2fe 65%, #fef08a 100%);
+  border: 2px solid #38bdf8;
+  border-radius: 18px;
+  padding: 6px 8px 2px;
+}
+
+.vw-stage__site-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.vw-stage__site-chip {
+  font-size: 12px;
+  font-weight: 800;
+  color: #0c4a6e;
+  background: rgba(255, 255, 255, 0.85);
+  padding: 3px 9px;
+  border-radius: 999px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vw-stage__swap-veh {
+  min-height: 48px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #92400e;
+  background: #fef3c7;
+  border: 1.5px solid #f59e0b;
+  border-radius: 14px;
+  padding: 4px 10px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.vw-stage__veh-canvas {
+  position: relative;
+  cursor: pointer;
+}
+
+.vw-stage__veh-canvas .vw-veh-svg {
+  max-width: 128px;
+  transition: max-width 0.25s ease;
+}
+
+.vw-stage__hero--compact .vw-stage__veh-canvas .vw-veh-svg {
+  max-width: 112px;
+}
+
+.vw-stage__idle-bubble {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 2px;
+  z-index: 5;
+  margin: 0;
+  background: rgba(255, 255, 255, 0.96);
+  border: 2px solid #f59e0b;
+  border-radius: 12px;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 900;
+  color: #b45309;
+  text-align: center;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12);
+  pointer-events: none;
+}
+
+/* ---------------- Voice-First Question Prompt Card ---------------- */
+
+.vw-prompt-card {
+  background: #ffffff;
+  border: 2.5px solid #f59e0b;
+  border-bottom-width: 4px;
+  border-radius: 18px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vw-prompt-card__main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vw-big-speaker {
+  min-width: 58px;
+  min-height: 58px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #fde047 0%, #f59e0b 100%);
+  border: 2px solid #b45309;
+  border-bottom-width: 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: #78350f;
+  flex-shrink: 0;
+}
+
+.vw-big-speaker--pulse {
+  animation: vw-speaker-zoom 0.8s ease-in-out infinite,
+    vw-pulse-gold 1.2s ease-in-out infinite;
+}
+
+.vw-big-speaker__icon {
+  font-size: 24px;
+  line-height: 1;
+}
+
+.vw-big-speaker__label {
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.vw-prompt-card__text-box {
+  flex: 1;
+  min-width: 0;
+}
+
+.vw-prompt-card__prompt {
+  margin: 0;
+  font-size: 15.5px;
+  line-height: 1.36;
+  font-weight: 900;
+  color: #0f172a;
+  overflow-wrap: anywhere;
+}
+
+.vw-howto-strip {
+  width: 100%;
+  min-height: 48px;
+  border-radius: 12px;
+  background: #fffbeb;
+  border: 1.5px dashed #f59e0b;
+  padding: 4px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #92400e;
+}
+
+.vw-howto-strip__audio {
+  font-size: 15px;
+}
+
+/* Optional Strategy Fallback */
+.vw-strategy-fallback {
+  background: #f8fafc;
+  border-radius: 12px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vw-strategy-fallback__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.vw-strategy-fallback__lbl {
+  width: 64px;
+  flex-shrink: 0;
+}
+
+.vw-strategy-fallback__track {
+  flex: 1;
+  height: 12px;
+  background: #e2e8f0;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.vw-strategy-fallback__bar {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.vw-strategy-fallback__val {
+  font-weight: 900;
+  color: #1e293b;
+}
+
+/* ---------------- Interaction 1: BALANCE ---------------- */
+
+.vw-balance {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vw-balance__scale-card {
+  background: #ffffff;
+  border: 2px solid #38bdf8;
+  border-radius: 16px;
+  padding: 7px 8px;
+}
+
+.vw-balance__meters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+}
+
+.vw-balance__meter {
+  border-radius: 12px;
+  padding: 5px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.vw-balance__meter--current {
+  background: #eff6ff;
+  border: 2px solid #60a5fa;
+}
+
+.vw-balance__meter--target {
+  background: #fef9c3;
+  border: 2px solid #f59e0b;
+}
+
+.vw-balance__meter-lbl {
+  font-size: 11px;
+  font-weight: 800;
+  color: #475569;
+}
+
+.vw-balance__meter-num {
+  font-size: 21px;
+  font-weight: 900;
+  color: #0f172a;
+  line-height: 1.1;
+}
+
+.vw-balance__meter-sub {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.vw-balance__vs {
+  font-size: 20px;
+}
+
+.vw-balance__beam-stage {
+  margin-top: 4px;
+  padding-top: 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.vw-balance__beam {
+  width: 92%;
+  min-height: 36px;
+  border-bottom: 5px solid #334155;
+  border-radius: 4px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 0 4px 3px;
+  transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.vw-balance__pan {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 58%;
+}
+
+.vw-balance__pan-chip {
+  background: #fed7aa;
+  border: 1.5px solid #ea580c;
+  border-radius: 8px;
+  padding: 2px 6px;
+  font-size: 11.5px;
+  font-weight: 900;
+  color: #9a3412;
+}
+
+.vw-balance__loaded-chip {
+  min-height: 48px;
+  background: #dbeafe;
+  border: 1.5px solid #2563eb;
+  border-radius: 12px;
+  padding: 4px 9px;
+  font-size: 12px;
+  font-weight: 900;
+  color: #1d4ed8;
+  display: inline-flex;
+  align-items: center;
+}
+
+.vw-balance__target-stone {
+  background: #fde047;
+  border: 2px solid #ca8a04;
+  border-radius: 9px;
+  padding: 3px 8px;
+  font-size: 12px;
+  font-weight: 900;
+  color: #713f12;
+}
+
+.vw-balance__fulcrum {
+  width: 0;
+  height: 0;
+  border-left: 10px solid transparent;
+  border-right: 10px solid transparent;
+  border-bottom: 12px solid #475569;
+}
+
+.vw-trajectory-guide {
+  margin-top: 4px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.vw-trajectory-svg {
+  width: 22px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.vw-dash-flow-line {
+  animation: vw-tread-march 0.8s linear infinite;
+}
+
+.vw-trajectory-text {
+  font-size: 12px;
+  font-weight: 900;
+  color: #d97706;
+}
+
+.vw-balance__dock {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.vw-cargo-block {
+  position: relative;
+  min-height: 68px;
+  border-radius: 16px;
+  background: #ffffff;
+  border: 2.5px solid #60a5fa;
+  border-bottom-width: 4px;
+  padding: 5px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  color: #0f172a;
+}
+
+.vw-cargo-block--selected {
+  background: #fef9c3;
+  border-color: #f59e0b;
+  transform: translateY(-2px);
+}
+
+.vw-cargo-block--locked {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #94a3b8;
+  filter: grayscale(0.9);
+  opacity: 0.65;
+}
+
+.vw-cargo-block__emoji {
+  font-size: 22px;
+  line-height: 1.1;
+}
+
+.vw-cargo-block__label {
+  font-size: 15.5px;
+  font-weight: 900;
+}
+
+.vw-cargo-block__val {
+  font-size: 13px;
+  font-weight: 900;
+  color: #0284c7;
+}
+
+.vw-cargo-block__state {
+  font-size: 11px;
+  font-weight: 800;
+  color: #64748b;
+}
+
+/* ---------------- Interaction 2: ASSEMBLE ---------------- */
+
+.vw-assemble {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.vw-assemble__slots-card {
+  background: #ffffff;
+  border: 2px solid #8b5cf6;
+  border-radius: 18px;
+  padding: 10px;
+}
+
+.vw-assemble__slots-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #4c1d95;
+  margin-bottom: 8px;
+}
+
+.vw-assemble__clear-btn {
+  min-height: 48px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: #f3e8ff;
+  border: 1.5px solid #a855f7;
+  font-size: 12px;
+  font-weight: 800;
+  color: #6b21a8;
+  display: inline-flex;
+  align-items: center;
+}
+
+.vw-assemble__slots-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  gap: 8px;
+}
+
+.vw-slot {
+  min-height: 64px;
+  border-radius: 14px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  text-align: center;
+}
+
+.vw-slot--empty {
+  background: #f8fafc;
+  border: 2px dashed #94a3b8;
+  color: #64748b;
+}
+
+.vw-slot--highlight {
+  background: #fffbeb;
+  border: 2.5px dashed #f59e0b;
+  color: #b45309;
+  animation: vw-pulse-gold 1.5s ease-in-out infinite;
+}
+
+.vw-slot--filled {
+  background: #ede9fe;
+  border: 2.5px solid #7c3aed;
+  border-bottom-width: 4px;
+  color: #3b0764;
+}
+
+.vw-slot--verified {
+  background: #dcfce7;
+  border-color: #16a34a;
+  color: #14532d;
+}
+
+.vw-slot__num {
+  font-size: 10px;
+  font-weight: 800;
+  opacity: 0.78;
+}
+
+.vw-slot__content {
+  font-size: 15px;
+  font-weight: 900;
+  overflow-wrap: anywhere;
+}
+
+.vw-slot__placeholder {
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.vw-assemble__dock {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.vw-container-item {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  min-height: 62px;
+  border-radius: 16px;
+  background: #ffffff;
+  border: 2.5px solid #38bdf8;
+  border-bottom-width: 5px;
+  overflow: hidden;
+}
+
+.vw-container-item--placed {
+  opacity: 0.38;
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
+
+.vw-container-item--locked {
+  opacity: 0.55;
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  filter: grayscale(0.9);
+}
+
+.vw-container-item__main {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 58px;
+  background: transparent;
+  border: none;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: #0f172a;
+}
+
+.vw-container-item__main .vw-floating-hand {
+  left: 6px;
+  right: auto;
+  bottom: 3px;
+}
+
+.vw-container-item__emoji {
+  font-size: 20px;
+}
+
+.vw-container-item__label {
+  font-size: 16px;
+  font-weight: 900;
+  overflow-wrap: anywhere;
+}
+
+.vw-container-item__tag {
+  font-size: 10px;
+  font-weight: 800;
+  color: #64748b;
+}
+
+.vw-container-item .vw-mini-speaker {
+  border: none;
+  border-left: 1.5px solid #e2e8f0;
+  border-radius: 0;
+  min-height: 100%;
+}
+
+/* ---------------- Interaction 3: CHOICE ---------------- */
+
+.vw-choice {
+  display: grid;
+  gap: 10px;
+}
+
+.vw-choice--grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.vw-choice--stack {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.vw-choice-card {
+  position: relative;
+  border-radius: 20px;
+  background: #ffffff;
+  border: 2.5px solid #38bdf8;
+  border-bottom-width: 5px;
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.vw-choice--grid .vw-choice-card {
+  min-height: 98px;
+}
+
+.vw-choice--stack .vw-choice-card {
+  min-height: 70px;
+}
+
+.vw-choice-card--locked {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  filter: grayscale(0.85);
+  opacity: 0.65;
+}
+
+.vw-choice-card--correct {
+  background: #dcfce7;
+  border-color: #16a34a;
+}
+
+.vw-choice-card__hit {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 68px;
+  background: transparent;
+  border: none;
+  padding: 10px 60px 10px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+  text-align: left;
+  color: #0f172a;
+}
+
+.vw-choice-card__hit .vw-floating-hand {
+  left: 10px;
+  right: auto;
+  bottom: 5px;
+}
+
+.vw-choice--stack .vw-choice-card__hit {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+}
+
+.vw-choice-card__emoji {
+  font-size: 30px;
+  line-height: 1.1;
+  flex-shrink: 0;
+}
+
+.vw-choice-card__label {
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.vw-choice-card--locked .vw-choice-card__label {
+  color: #94a3b8;
+}
+
+.vw-choice-card__status {
+  font-size: 11px;
+  font-weight: 900;
+  color: #64748b;
+  background: #e2e8f0;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.vw-choice-card__status--win {
+  background: #22c55e;
+  color: #ffffff;
+}
+
+.vw-choice-card__speaker {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+
+/* ---------------- Big Graphical Green Submit / Next Button ---------------- */
+
+.vw-big-green-btn {
+  width: 100%;
+  min-height: 60px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
+  border: 2px solid #15803d;
+  border-bottom-width: 5px;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 17px;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.vw-big-green-btn--muted {
+  background: linear-gradient(135deg, #94a3b8 0%, #64748b 100%);
+  border-color: #475569;
+}
+
+.vw-big-green-btn__icon {
+  font-size: 22px;
+}
+
+/* ---------------- Crane-Arm Little Helper Scaffold Panel ---------------- */
+
+.vw-scaffold {
+  background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+  border: 2.5px solid #f59e0b;
+  border-bottom-width: 5px;
+  border-radius: 20px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.vw-scaffold__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vw-scaffold__mascot {
+  flex-shrink: 0;
+}
+
+.vw-scaffold__title-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.vw-scaffold__tag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 900;
+  color: #b45309;
+  background: #fde68a;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.vw-scaffold__title {
+  margin: 3px 0 0;
+  font-size: 15px;
+  font-weight: 900;
+  color: #78350f;
+  overflow-wrap: anywhere;
+}
+
+.vw-scaffold__replay-btn {
+  min-height: 56px;
+  min-width: 66px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 2px solid #f59e0b;
+  border-bottom-width: 4px;
+  padding: 4px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 12px;
+  font-weight: 900;
+  color: #92400e;
+  flex-shrink: 0;
+}
+
+.vw-scaffold__replay-icon {
+  font-size: 20px;
+}
+
+.vw-scaffold__dots-box {
+  background: #ffffff;
+  border: 2px dashed #fb923c;
+  border-radius: 14px;
+  padding: 8px 10px;
+}
+
+.vw-scaffold__dots-caption {
+  font-size: 12px;
+  font-weight: 800;
+  color: #9a3412;
+  margin-bottom: 6px;
+}
+
+.vw-scaffold__dots-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.vw-scaffold__dot {
+  min-width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.vw-scaffold__dot--filled {
+  background: #ffedd5;
+  border: 1.5px solid #fb923c;
+}
+
+.vw-scaffold__dot--needed {
+  background: #fef9c3;
+  border: 2px dashed #eab308;
+  color: #b45309;
+}
+
+.vw-scaffold__dots-legend {
+  margin-top: 6px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 800;
+  color: #64748b;
+}
+
+.vw-scaffold__visual {
+  background: #ffffff;
+  border: 2px solid #38bdf8;
+  border-radius: 14px;
+  padding: 8px 10px;
+}
+
+.vw-scaffold__visual-badge {
+  font-size: 11px;
+  font-weight: 900;
+  color: #0369a1;
+  margin-bottom: 4px;
+}
+
+.vw-scaffold__visual-content {
+  font-size: 15px;
+  font-weight: 900;
+  color: #0f172a;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.vw-scaffold__steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vw-scaffold__step-card {
+  width: 100%;
+  min-height: 56px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1.5px solid #fcd34d;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  color: #1e293b;
+}
+
+.vw-scaffold__step-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: #f59e0b;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.vw-scaffold__step-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.vw-scaffold__step-audio {
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+.vw-scaffold__status {
+  border-radius: 12px;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.vw-scaffold__status--waiting {
+  background: #fef08a;
+  color: #854d0e;
+}
+
+.vw-scaffold__status--ready {
+  background: #dcfce7;
+  color: #166534;
+}
+
+/* ---------------- Victory Panel & Mission Complete ---------------- */
+
+.vw-victory {
+  background: linear-gradient(180deg, #f0fdf4 0%, #dcfce7 100%);
+  border: 2.5px solid #22c55e;
+  border-bottom-width: 5px;
+  border-radius: 20px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.vw-victory__confetti {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  font-size: 24px;
+}
+
+.vw-victory__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.vw-victory__badge {
+  background: #16a34a;
+  color: #ffffff;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.vw-victory__explanation {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.45;
+  color: #14532d;
+  background: rgba(255, 255, 255, 0.85);
+  border-radius: 14px;
+  padding: 10px;
+  overflow-wrap: anywhere;
+}
+
+.vw-victory__review-note {
+  font-size: 12px;
+  font-weight: 800;
+  color: #9a3412;
+  background: #ffedd5;
+  border: 1.5px solid #fb923c;
+  border-radius: 12px;
+  padding: 8px 10px;
+}
+
+.vw-victory__unlock-banner {
+  background: #fef9c3;
+  border: 2px solid #f59e0b;
+  border-radius: 14px;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 900;
+  color: #92400e;
+}
+
+.vw-victory__unlock-btn {
+  min-height: 52px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #f59e0b;
+  border: none;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.vw-mission-done__card {
+  background: #ffffff;
+  border: 3px solid #f59e0b;
+  border-radius: 24px;
+  padding: 18px 14px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.vw-mission-done__confetti {
+  font-size: 28px;
+}
+
+.vw-mission-done__title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 900;
+  color: #b45309;
+}
+
+.vw-mission-done__desc {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: #334155;
+}
+
+.vw-mission-done__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vw-secondary-garage-btn {
+  width: 100%;
+  min-height: 56px;
+  border-radius: 16px;
+  background: #fff7ed;
+  border: 2px solid #fb923c;
+  border-bottom-width: 4px;
+  font-size: 15px;
+  font-weight: 900;
+  color: #9a3412;
+}
+
+/* ---------------- Garage & Paint Workshop ---------------- */
+
+.vw-garage {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.vw-garage__heading {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 16px;
+  font-weight: 900;
+  color: #0f172a;
+}
+
+.vw-garage__showcase {
+  background: linear-gradient(180deg, #e0f2fe 0%, #ffffff 62%, #fef9c3 100%);
+  border: 2.5px solid #38bdf8;
+  border-bottom-width: 5px;
+  border-radius: 22px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.vw-garage__unlock-toast {
+  background: #dcfce7;
+  border: 2px solid #22c55e;
+  color: #166534;
+  border-radius: 12px;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 900;
+  text-align: center;
+}
+
+.vw-garage__stage-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.vw-garage__role-tag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 800;
+  color: #0369a1;
+  background: #bae6fd;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.vw-garage__veh-name {
+  margin: 3px 0 0;
+  font-size: 19px;
+  font-weight: 900;
+  color: #0f172a;
+}
+
+.vw-garage__horn-btn {
+  min-height: 56px;
+  padding: 6px 12px;
+  border-radius: 16px;
+  background: #ffffff;
+  border: 2px solid #0284c7;
+  border-bottom-width: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 900;
+  color: #0369a1;
+}
+
+.vw-garage__svg-box {
+  position: relative;
+  cursor: pointer;
+  padding: 4px 0;
+  text-align: center;
+}
+
+.vw-garage__tap-tip {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 800;
+  color: #64748b;
+}
+
+.vw-garage__slogan {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+  color: #78350f;
+  background: #fffbeb;
+  border-radius: 12px;
+  padding: 7px 10px;
+  text-align: center;
+}
+
+.vw-garage__paints-label {
+  font-size: 12px;
+  font-weight: 900;
+  color: #334155;
+  margin-bottom: 6px;
+}
+
+.vw-garage__paint-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.vw-paint-btn {
+  min-height: 58px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 2px solid #cbd5e1;
+  border-bottom-width: 4px;
+  padding: 6px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.vw-paint-btn--active {
+  background: #fef9c3;
+  border-color: #f59e0b;
+}
+
+.vw-paint-btn__swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 0 0 1.5px #475569;
+}
+
+.vw-paint-btn__name {
+  font-size: 11px;
+  font-weight: 800;
+  color: #1e293b;
+  text-align: center;
+}
+
+.vw-garage__cta {
+  width: 100%;
+  min-height: 58px;
+  border-radius: 18px;
+  padding: 10px 12px;
+  font-size: 15px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 2px solid transparent;
+  border-bottom-width: 5px;
+}
+
+.vw-garage__cta--current {
+  background: #dcfce7;
+  border-color: #16a34a;
+  color: #166534;
+}
+
+.vw-garage__cta--deploy {
+  background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
+  border-color: #15803d;
+  color: #ffffff;
+}
+
+.vw-garage__cta--unlock {
+  background: linear-gradient(135deg, #facc15 0%, #f59e0b 100%);
+  border-color: #b45309;
+  color: #78350f;
+}
+
+.vw-garage__cta--locked {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #64748b;
+}
+
+/* Fleet Grid */
+.vw-garage__fleet-header {
+  font-size: 13px;
+  font-weight: 900;
+  color: #334155;
+  margin-bottom: 8px;
+}
+
+.vw-garage__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.vw-fleet-card {
+  background: #ffffff;
+  border: 2px solid #cbd5e1;
+  border-bottom-width: 4px;
+  border-radius: 18px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.vw-fleet-card--previewing {
+  border-color: #0284c7;
+  background: #f0f9ff;
+}
+
+.vw-fleet-card--locked .vw-fleet-card__svg {
+  opacity: 0.72;
+}
+
+.vw-fleet-card__preview-hit {
+  min-height: 96px;
+  background: transparent;
+  border: none;
+  padding: 2px;
+  text-align: center;
+  width: 100%;
+}
+
+.vw-fleet-card__name {
+  font-size: 14px;
+  font-weight: 900;
+  color: #0f172a;
+  margin-top: 2px;
+}
+
+.vw-fleet-card__role {
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.vw-fleet-card__action {
+  width: 100%;
+  min-height: 56px;
+  border-radius: 14px;
+  font-size: 13px;
+  font-weight: 900;
+  border: 2px solid transparent;
+  border-bottom-width: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.vw-fleet-card__action--selected {
+  background: #dcfce7;
+  border-color: #22c55e;
+  color: #166534;
+}
+
+.vw-fleet-card__action--deploy {
+  background: #e0f2fe;
+  border-color: #38bdf8;
+  color: #0369a1;
+}
+
+.vw-fleet-card__action--unlock {
+  background: linear-gradient(135deg, #fde047 0%, #f59e0b 100%);
+  border-color: #d97706;
+  color: #78350f;
+}
+
+.vw-fleet-card__action--locked {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #64748b;
+}
