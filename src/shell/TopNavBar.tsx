@@ -46,9 +46,28 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({
     }
   };
 
+  const ageBand =
+    grade === 'k1' || grade === 'k3'
+      ? 'k1-k3'
+      : grade === 'g1' || grade === 'g2'
+      ? 'g1-g2'
+      : grade === 'g3' || grade === 'g4'
+      ? 'g3-g4'
+      : 'g5-g6';
+
+  const bandIcon =
+    ageBand === 'k1-k3'
+      ? '🧸'
+      : ageBand === 'g1-g2'
+      ? '🚜'
+      : ageBand === 'g3-g4'
+      ? '📜'
+      : '🚀';
+
   return (
     <header
-      className={`shell-topbar ${
+      data-age-band={ageBand}
+      className={`shell-topbar topbar-band-${ageBand} ${
         vehicleTheme ? 'topbar-vehicle' : 'topbar-hero'
       }`}
     >
@@ -85,7 +104,7 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({
             setGradeMenuOpen((v) => !v);
           }}
         >
-          <span aria-hidden="true">{vehicleTheme ? '🚜' : '⚔️'}</span>
+          <span aria-hidden="true">{bandIcon}</span>
           <span className="grade-short-text">{GRADE_META[grade].shortLabel}</span>
           <ChevronDown size={14} className="topbar-chevron" aria-hidden="true" />
         </button>

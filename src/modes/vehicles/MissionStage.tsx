@@ -1,7 +1,8 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AudioController,
   ChildProfile,
+  GradeId,
   JiangsuCityId,
   JiangsuCityMeta,
   QuestionCore,
@@ -9,6 +10,7 @@ import {
   QuestionOption,
   SUBJECT_META,
 } from '../../types';
+import { AnimatedPromptStage } from './AnimatedPromptStage';
 import {
   FALLBACK_JIANGSU_SITES,
   getBalanceDisplayMeta,
@@ -27,10 +29,13 @@ export interface MissionQueueEntry {
 export interface MissionStageProps {
   entries: MissionQueueEntry[];
   title: string;
+  grade: GradeId;
   profile: ChildProfile;
   cities: JiangsuCityMeta[];
   audio: AudioController;
   paintMap: Record<string, number>;
+  hasMoreQuestions?: boolean;
+  onStartAnotherBatch?: () => void;
   onCompleteQuestion: (result: {
     question: QuestionItem | QuestionCore;
     isFirstTryCorrect: boolean;
@@ -43,6 +48,25 @@ export interface MissionStageProps {
   onOpenGarage: () => void;
   onExit: () => void;
 }
+
+const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
+
+function getOptionLetter(index: number): string {
+  return OPTION_LETTERS[index] ?? String(index + 1);
+}
+
+interface LocalSpeechStep {
+  text: string;
+  lang?: 'zh-CN' | 'en-US';
+  slow?: boolean;
+  onStart?: () => void;
+  onEnd?: () => void;
+}
+
+type ExtendedAudioController = AudioController & {
+  speakSequence?: (steps: LocalSpeechStep[]) => void;
+  cancelSpeech?: () => void;
+};
 
 function getOptionNumericValue(opt: QuestionOption): number {
   if (typeof opt.value === 'number' && !Number.isNaN(opt.value)) {
@@ -113,10 +137,13 @@ function shuffleAssembleOptions(
 export const MissionStage: React.FC<MissionStageProps> = ({
   entries,
   title,
+  grade,
   profile,
   cities,
   audio,
   paintMap,
+  hasMoreQuestions = false,
+  onStartAnotherBatch,
   onCompleteQuestion,
   onUnlockVehicle,
   onSelectVehicle,
@@ -139,6 +166,12 @@ export const MissionStage: React.FC<MissionStageProps> = ({
   >(null);
   const [sessionFinished, setSessionFinished] = useState(false);
 
+  // Synchronized read-aloud spotlight state
+  const [isReadingPrompt, setIsReadingPrompt] = useState(false);
+  const [spotlightOptionId, setSpotlightOptionId] = useState<string | null>(
+    null
+  );
+
   // Balance interaction state
   const [selectedBalanceIds, setSelectedBalanceIds] = useState<string[]>([]);
 
@@ -149,13 +182,58 @@ export const MissionStage: React.FC<MissionStageProps> = ({
   // Vehicle animation state
   const [vehicleAnim, setVehicleAnim] = useState<VehicleAnimState>('idle');
 
-  const audioRef = useRef(audio);
-  audioRef.current = audio;
+  const isEarlyKid = grade === 'k1' || grade === 'k3';
+  const extAudio = audio as ExtendedAudioController;
+  const audioRef = useRef<ExtendedAudioController>(extAudio);
+  audioRef.current = extAudio;
 
   const cooldownTimerRef = useRef<number | null>(null);
   const animTimerRef = useRef<number | null>(null);
+  const fallbackSeqTimersRef = useRef<number[]>([]);
   const feedbackPanelRef = useRef<HTMLDivElement | null>(null);
   const stageRootRef = useRef<HTMLDivElement | null>(null);
+
+  const clearFallbackSeqTimers = useCallback(() => {
+    for (const id of fallbackSeqTimersRef.current) {
+      window.clearTimeout(id);
+    }
+    fallbackSeqTimersRef.current = [];
+  }, []);
+
+  const stopVoiceTour = useCallback(() => {
+    clearFallbackSeqTimers();
+    audioRef.current.cancelSpeech?.();
+    setIsReadingPrompt(false);
+    setSpotlightOptionId(null);
+  }, [clearFallbackSeqTimers]);
+
+  const playSpeechSteps = useCallback(
+    (steps: LocalSpeechStep[]) => {
+      clearFallbackSeqTimers();
+      if (steps.length === 0) return;
+
+      if (typeof audioRef.current.speakSequence === 'function') {
+        audioRef.current.speakSequence(steps);
+        return;
+      }
+
+      // Safe fallback when shell does not provide speakSequence
+      let delay = 0;
+      steps.forEach((step) => {
+        const startId = window.setTimeout(() => {
+          step.onStart?.();
+          audioRef.current.speak(step.text, step.lang ?? 'zh-CN', step.slow);
+        }, delay);
+        fallbackSeqTimersRef.current.push(startId);
+        delay += Math.max(950, step.text.length * 140);
+        const endId = window.setTimeout(() => {
+          step.onEnd?.();
+        }, delay - 40);
+        fallbackSeqTimersRef.current.push(endId);
+      });
+    },
+    [clearFallbackSeqTimers]
+  );
 
   useEffect(() => {
     if ((showScaffold || isSolved) && feedbackPanelRef.current) {
@@ -179,7 +257,46 @@ export const MissionStage: React.FC<MissionStageProps> = ({
     ? `${currentIndex}_${currentQ.id}_${currentEntry.isReviewVariant ? 'rev' : 'main'}`
     : 'none';
 
-  // Reset per-question state, reset scroll position to top, and auto-read prompt
+  const buildQuestionVoiceTour = useCallback(
+    (q: QuestionCore, orderedOptions: QuestionOption[]): LocalSpeechStep[] => {
+      const lang = q.voiceLang ?? 'zh-CN';
+      const baseVoice = q.voiceText || q.prompt;
+      const steps: LocalSpeechStep[] = [
+        {
+          text: baseVoice,
+          lang,
+          onStart: () => {
+            setIsReadingPrompt(true);
+            setSpotlightOptionId(null);
+          },
+          onEnd: () => {
+            setIsReadingPrompt(false);
+          },
+        },
+      ];
+
+      orderedOptions.forEach((opt, idx) => {
+        const letter = getOptionLetter(idx);
+        const spokenVal = opt.audioText || opt.label;
+        steps.push({
+          text: lang === 'en-US' ? `${letter}, ${spokenVal}` : `${letter}，${spokenVal}`,
+          lang: lang === 'en-US' ? 'en-US' : 'zh-CN',
+          onStart: () => {
+            setIsReadingPrompt(false);
+            setSpotlightOptionId(opt.id);
+          },
+          onEnd: () => {
+            setSpotlightOptionId((prev) => (prev === opt.id ? null : prev));
+          },
+        });
+      });
+
+      return steps;
+    },
+    []
+  );
+
+  // Reset per-question state, reset scroll position to top, and auto-read prompt + A/B/C/D options
   useEffect(() => {
     if (!currentQ) return;
 
@@ -203,6 +320,7 @@ export const MissionStage: React.FC<MissionStageProps> = ({
       window.clearTimeout(animTimerRef.current);
       animTimerRef.current = null;
     }
+    stopVoiceTour();
 
     setDisabledOptionIds([]);
     setLockedCombos([]);
@@ -221,31 +339,33 @@ export const MissionStage: React.FC<MissionStageProps> = ({
         : 0;
     setAssembleSlots(Array.from({ length: slotLen }, () => null));
 
-    // Speak prompt + friendly non-reader operation guide uninterrupted
-    const lang = currentQ.voiceLang ?? 'zh-CN';
-    const baseVoice = currentQ.voiceText || currentQ.prompt;
-    let spokenText = baseVoice;
+    const orderedOpts =
+      currentQ.interaction === 'assemble'
+        ? shuffleAssembleOptions(
+            currentQ.options,
+            currentQ.correctOrder ?? [],
+            activeQuestionKey
+          )
+        : currentQ.options;
 
-    if (lang === 'zh-CN' && !/[点选装拼拖]/.test(baseVoice)) {
-      if (currentQ.interaction === 'balance') {
-        spokenText = `${baseVoice}。点下面的货物块装上车，再点绿色大勾发车哦！`;
-      } else if (currentQ.interaction === 'assemble') {
-        spokenText = `${baseVoice}。点下面的货箱装进上面闪光的空格，再点绿色大勾发车哦！`;
-      } else {
-        spokenText = `${baseVoice}。点小喇叭可以听声音，点大卡片选出答案哦！`;
-      }
-    }
+    playSpeechSteps(buildQuestionVoiceTour(currentQ, orderedOpts));
+  }, [activeQuestionKey, buildQuestionVoiceTour, playSpeechSteps, stopVoiceTour]);
 
-    audioRef.current.speak(spokenText, lang);
-  }, [activeQuestionKey]);
+  // Reset currentIndex when a brand-new batch of entries arrives
+  useEffect(() => {
+    setCurrentIndex(0);
+    setSessionFinished(false);
+  }, [entries]);
 
   // Cleanup timers on unmount
   useEffect(() => {
     return () => {
       if (cooldownTimerRef.current) window.clearTimeout(cooldownTimerRef.current);
       if (animTimerRef.current) window.clearTimeout(animTimerRef.current);
+      clearFallbackSeqTimers();
+      audioRef.current.cancelSpeech?.();
     };
-  }, []);
+  }, [clearFallbackSeqTimers]);
 
   const shuffledAssembleOptions = useMemo(() => {
     if (!currentQ || currentQ.interaction !== 'assemble') return [];
@@ -258,12 +378,18 @@ export const MissionStage: React.FC<MissionStageProps> = ({
 
   if (!currentQ || sessionFinished) {
     return (
-      <div className="vw-mission-done" data-testid="vehicle-session-complete">
+      <div
+        className={`vw-mission-done ${
+          isEarlyKid ? 'vw-band--k' : 'vw-band--g12'
+        }`}
+        data-age-band={isEarlyKid ? 'k' : 'g12'}
+        data-testid="vehicle-session-complete"
+      >
         <div className="vw-mission-done__card">
           <div className="vw-mission-done__confetti" aria-hidden="true">
             🎉 ⭐ 🏗️ 🎊 🌟
           </div>
-          <h2 className="vw-mission-done__title">施工大捷！任务圆满完成！</h2>
+          <h2 className="vw-mission-done__title">施工大捷！本组任务完成！</h2>
           <div className="vw-mission-done__svg">
             <VehicleSvg
               vehicleId={profile.selectedVehicle || 'excavator'}
@@ -281,16 +407,33 @@ export const MissionStage: React.FC<MissionStageProps> = ({
             <strong>⭐ {profile.stars}</strong> 颗闪亮星星！
           </p>
           <div className="vw-mission-done__actions">
+            {onStartAnotherBatch && (
+              <button
+                type="button"
+                className="vw-big-green-btn vw-glow-green"
+                data-testid="btn-next-batch"
+                onClick={() => {
+                  audio.playSfx('tap');
+                  onStartAnotherBatch();
+                }}
+              >
+                <span>
+                  {hasMoreQuestions
+                    ? '🔄 换一组新题继续闯！'
+                    : '🔄 再挑战一组强化练习！'}
+                </span>
+                <span className="vw-hand-inline">👆</span>
+              </button>
+            )}
             <button
               type="button"
-              className="vw-big-green-btn vw-glow-green"
+              className="vw-secondary-home-btn"
               onClick={() => {
                 audio.playSfx('tap');
                 onExit();
               }}
             >
               <span>🏡 返回工地大本营</span>
-              <span className="vw-hand-inline">👆</span>
             </button>
             <button
               type="button"
@@ -338,14 +481,25 @@ export const MissionStage: React.FC<MissionStageProps> = ({
     }, 1500);
   };
 
-  const triggerMistakeAndScaffold = () => {
+  const triggerMistakeAndScaffold = (selectionPrefix?: string) => {
     setHadMistake(true);
     setShowScaffold(true);
     setIsCoolingDown(true);
     setVehicleAnim('hint');
 
+    stopVoiceTour();
     audio.playSfx('hint');
-    audio.speak(currentQ.scaffold.voicePrompt, 'zh-CN', true);
+
+    const steps: LocalSpeechStep[] = [];
+    if (selectionPrefix) {
+      steps.push({ text: selectionPrefix, lang: 'zh-CN' });
+    }
+    steps.push({
+      text: currentQ.scaffold.voicePrompt,
+      lang: 'zh-CN',
+      slow: true,
+    });
+    playSpeechSteps(steps);
 
     if (cooldownTimerRef.current) window.clearTimeout(cooldownTimerRef.current);
     cooldownTimerRef.current = window.setTimeout(() => {
@@ -353,11 +507,13 @@ export const MissionStage: React.FC<MissionStageProps> = ({
     }, 1200);
   };
 
-  const handleSolveSuccess = () => {
+  const handleSolveSuccess = (selectionPrefix?: string) => {
     if (isSolved) return;
     const firstTry = !hadMistake;
     setIsSolved(true);
     setVehicleAnim('celebrate');
+
+    stopVoiceTour();
 
     const expectedEarnedStars = currentEntry.isReviewVariant
       ? firstTry
@@ -401,52 +557,54 @@ export const MissionStage: React.FC<MissionStageProps> = ({
       : firstTry
         ? '太棒啦！一次施工成功！'
         : '真棒！听完小帮手提示自己想明白啦！';
-    audio.speak(`${praise}${currentQ.explanation}`, 'zh-CN');
+
+    const steps: LocalSpeechStep[] = [];
+    if (selectionPrefix) {
+      steps.push({ text: selectionPrefix, lang: 'zh-CN' });
+    }
+    steps.push({
+      text: `${praise}${currentQ.explanation}`,
+      lang: 'zh-CN',
+    });
+    playSpeechSteps(steps);
   };
 
-  // Speak question prompt manually
+  // Speak question prompt + A/B/C/D options sequentially with spotlight zoom
   const handleSpeakQuestion = () => {
     audio.playSfx('tap');
-    audio.speak(
-      currentQ.voiceText || currentQ.prompt,
-      currentQ.voiceLang ?? 'zh-CN'
-    );
-  };
-
-  // Speak pure operation guide in Chinese
-  const handleSpeakHowToPlay = () => {
-    audio.playSfx('tap');
-    if (currentQ.interaction === 'balance') {
-      audio.speak(
-        '点下面的货物块装上工程车，再点下面的绿色大勾按钮发车！如果装多了，再点一下货物就能卸下来哦！',
-        'zh-CN'
-      );
-    } else if (currentQ.interaction === 'assemble') {
-      audio.speak(
-        '点货箱上的小喇叭可以听声音，按顺序点货箱装进上面闪光的车厢格子里，装满后点绿色大勾发车！',
-        'zh-CN'
-      );
-    } else {
-      audio.speak(
-        '点卡片角上的小喇叭可以听读音，点大卡片就能选出你的答案啦！',
-        'zh-CN'
-      );
-    }
+    const orderedOpts =
+      currentQ.interaction === 'assemble'
+        ? shuffledAssembleOptions
+        : currentQ.options;
+    playSpeechSteps(buildQuestionVoiceTour(currentQ, orderedOpts));
   };
 
   // Speak individual option audio without submitting
   const handleSpeakOption = (
     e: React.MouseEvent,
-    opt: QuestionOption
+    opt: QuestionOption,
+    optIdx: number
   ) => {
     e.stopPropagation();
+    stopVoiceTour();
     audio.playSfx('tap');
-    const text = opt.audioText || opt.label;
-    audio.speak(text, currentQ.voiceLang ?? 'zh-CN');
+    const letter = getOptionLetter(optIdx);
+    const spokenVal = opt.audioText || opt.label;
+    setSpotlightOptionId(opt.id);
+    playSpeechSteps([
+      {
+        text:
+          currentQ.voiceLang === 'en-US'
+            ? `${letter}, ${spokenVal}`
+            : `${letter}，${spokenVal}`,
+        lang: currentQ.voiceLang ?? 'zh-CN',
+        onEnd: () => setSpotlightOptionId(null),
+      },
+    ]);
   };
 
-  // 1. CHOICE / STRATEGY HANDLER
-  const handlePickChoice = (opt: QuestionOption) => {
+  // 1. CHOICE / STRATEGY HANDLER (speaks chosen answer first!)
+  const handlePickChoice = (opt: QuestionOption, optIdx: number) => {
     if (
       isSolved ||
       isCoolingDown ||
@@ -455,15 +613,20 @@ export const MissionStage: React.FC<MissionStageProps> = ({
       return;
     }
 
+    stopVoiceTour();
     triggerShortVehicleAction();
 
+    const letter = getOptionLetter(optIdx);
+    const spokenVal = opt.audioText || opt.label;
+    const selectionPrefix = `你选了 ${letter}，${spokenVal}！`;
+
     if (opt.id === currentQ.correctAnswer) {
-      handleSolveSuccess();
+      handleSolveSuccess(selectionPrefix);
     } else {
       setDisabledOptionIds((prev) =>
         prev.includes(opt.id) ? prev : [...prev, opt.id]
       );
-      triggerMistakeAndScaffold();
+      triggerMistakeAndScaffold(selectionPrefix);
     }
   };
 
@@ -493,6 +656,7 @@ export const MissionStage: React.FC<MissionStageProps> = ({
     if (isSolved || isCoolingDown || disabledOptionIds.includes(opt.id)) {
       return;
     }
+    stopVoiceTour();
     audio.playSfx('tap');
     triggerShortVehicleAction();
 
@@ -514,6 +678,7 @@ export const MissionStage: React.FC<MissionStageProps> = ({
 
   const handleVerifyBalance = () => {
     if (isSolved || isCoolingDown) return;
+    stopVoiceTour();
 
     if (selectedBalanceIds.length === 0) {
       audio.playSfx('hint');
@@ -535,8 +700,10 @@ export const MissionStage: React.FC<MissionStageProps> = ({
         selectedBalanceIds[0] === currentQ.correctAnswer
       : Math.abs(currentTotalWeight - targetVal) < 1e-6;
 
+    const selectionPrefix = `你装了 ${addedBalanceSum}${balanceMeta.unit}！`;
+
     if (isBalanceCorrect) {
-      handleSolveSuccess();
+      handleSolveSuccess(selectionPrefix);
     } else {
       // Lock this exact wrong combination
       setLockedCombos((prev) =>
@@ -562,7 +729,7 @@ export const MissionStage: React.FC<MissionStageProps> = ({
         }
       }
 
-      triggerMistakeAndScaffold();
+      triggerMistakeAndScaffold(selectionPrefix);
     }
   };
 
@@ -584,6 +751,7 @@ export const MissionStage: React.FC<MissionStageProps> = ({
     ) {
       return;
     }
+    stopVoiceTour();
     const emptyIdx = assembleSlots.findIndex((s) => s === null);
     if (emptyIdx < 0) {
       audio.playSfx('hint');
@@ -614,6 +782,7 @@ export const MissionStage: React.FC<MissionStageProps> = ({
     ) {
       return;
     }
+    stopVoiceTour();
     audio.playSfx('tap');
     setAssembleSlots((prev) => {
       const next = [...prev];
@@ -624,6 +793,7 @@ export const MissionStage: React.FC<MissionStageProps> = ({
 
   const handleVerifyAssemble = () => {
     if (isSolved || isCoolingDown) return;
+    stopVoiceTour();
 
     if (!allSlotsFilled) {
       audio.playSfx('hint');
@@ -641,8 +811,14 @@ export const MissionStage: React.FC<MissionStageProps> = ({
       correctOrder.length === assembleSlots.length &&
       correctOrder.every((expectedId, idx) => assembleSlots[idx] === expectedId);
 
+    const assembledLabels = assembleSlots
+      .map((id) => currentQ.options.find((o) => o.id === id)?.label ?? '')
+      .filter(Boolean)
+      .join('、');
+    const selectionPrefix = assembledLabels ? `你拼了 ${assembledLabels}！` : undefined;
+
     if (isOrderExact) {
-      handleSolveSuccess();
+      handleSolveSuccess(selectionPrefix);
     } else {
       setLockedCombos((prev) =>
         prev.includes(currentAssembleSignature)
@@ -673,17 +849,18 @@ export const MissionStage: React.FC<MissionStageProps> = ({
       setVerifiedSlotIndices(newlyVerified);
       setAssembleSlots(nextSlots);
 
-      triggerMistakeAndScaffold();
+      triggerMistakeAndScaffold(selectionPrefix);
     }
   };
 
   const handleNextQuestion = () => {
+    stopVoiceTour();
     audio.playSfx('tap');
     if (currentIndex + 1 < entries.length) {
       setCurrentIndex((i) => i + 1);
     } else {
       audio.playSfx('fanfare');
-      audio.speak('太棒啦！本轮工地施工任务全部圆满完成！', 'zh-CN');
+      audio.speak('太棒啦！本组工地施工任务全部圆满完成！', 'zh-CN');
       setSessionFinished(true);
     }
   };
@@ -715,7 +892,8 @@ export const MissionStage: React.FC<MissionStageProps> = ({
   return (
     <div
       ref={stageRootRef}
-      className="vw-stage"
+      className={`vw-stage ${isEarlyKid ? 'vw-band--k' : 'vw-band--g12'}`}
+      data-age-band={isEarlyKid ? 'k' : 'g12'}
       data-testid="vehicle-mission-stage"
     >
       {/* Top Mission Navigation Bar */}
@@ -724,6 +902,7 @@ export const MissionStage: React.FC<MissionStageProps> = ({
           type="button"
           className="vw-btn-back"
           onClick={() => {
+            stopVoiceTour();
             audio.playSfx('tap');
             onExit();
           }}
@@ -735,7 +914,7 @@ export const MissionStage: React.FC<MissionStageProps> = ({
         <div className="vw-stage__progress-wrap">
           <div className="vw-stage__title-row">
             {currentEntry.isReviewVariant ? (
-              <span className="vw-badge-review">🛠️ 检修变式挑战 · 双倍⭐</span>
+              <span className="vw-badge-review">🛠️ 检修变式 · 双倍⭐</span>
             ) : (
               <span className="vw-badge-subject">
                 {subjectMeta.icon} {title}
@@ -769,8 +948,8 @@ export const MissionStage: React.FC<MissionStageProps> = ({
 
       {/* Compact Animated SVG Vehicle & Jiangsu Site Stage */}
       <section
-        className={`vw-stage__hero ${
-          showScaffold || isSolved ? 'vw-stage__hero--compact' : ''
+        className={`vw-stage__hero vw-stage__hero--compact ${
+          showScaffold || isSolved ? 'vw-stage__hero--mini' : ''
         }`}
       >
         <div className="vw-stage__site-bar">
@@ -788,7 +967,7 @@ export const MissionStage: React.FC<MissionStageProps> = ({
                   audio.playSfx('tap');
                 }}
               >
-                🔄 {useMyGarageVehicle ? '切回本关工程车' : '换我的主力车'}
+                🔄 {useMyGarageVehicle ? '切回本关车' : '换主力车'}
               </button>
             )}
         </div>
@@ -817,80 +996,13 @@ export const MissionStage: React.FC<MissionStageProps> = ({
         </div>
       </section>
 
-      {/* Voice-First Question Prompt Card */}
-      <section className="vw-prompt-card">
-        <div className="vw-prompt-card__main">
-          <button
-            type="button"
-            className="vw-big-speaker"
-            onClick={handleSpeakQuestion}
-            aria-label="朗读题目语音"
-          >
-            <span className="vw-big-speaker__icon">🔊</span>
-            <span className="vw-big-speaker__label">听题</span>
-          </button>
-
-          <div className="vw-prompt-card__text-box">
-            <p className="vw-prompt-card__prompt">{currentQ.prompt}</p>
-          </div>
-        </div>
-
-        {/* Non-reader Graphical Operation Guide Strip */}
-        {!showScaffold && !isSolved && (
-          <button
-            type="button"
-            className="vw-howto-strip"
-            onClick={handleSpeakHowToPlay}
-          >
-            {currentQ.interaction === 'balance' && (
-              <>
-                <span>👆 玩法：点下面📦装货</span>
-                <span>➔</span>
-                <span>点绿色 ✅ 发车</span>
-                <span className="vw-howto-strip__audio">🔊</span>
-              </>
-            )}
-            {currentQ.interaction === 'assemble' && (
-              <>
-                <span>👆 玩法：点货箱装入空车厢</span>
-                <span>➔</span>
-                <span>点绿色 ✅ 发车</span>
-                <span className="vw-howto-strip__audio">🔊</span>
-              </>
-            )}
-            {(currentQ.interaction === 'choice' ||
-              currentQ.interaction === 'strategy') && (
-              <>
-                <span>👆 玩法：点🔊听选项</span>
-                <span>·</span>
-                <span>点大卡片选答案</span>
-                <span className="vw-howto-strip__audio">🔊</span>
-              </>
-            )}
-          </button>
-        )}
-
-        {/* Optional strategy diagram fallback if ever provided */}
-        {currentQ.strategyDiagram && (
-          <div className="vw-strategy-fallback">
-            {currentQ.strategyDiagram.lines.map((line, idx) => (
-              <div key={idx} className="vw-strategy-fallback__row">
-                <span className="vw-strategy-fallback__lbl">{line.label}</span>
-                <div className="vw-strategy-fallback__track">
-                  <div
-                    className="vw-strategy-fallback__bar"
-                    style={{
-                      width: `${Math.max(15, Math.min(100, line.ratio * 100))}%`,
-                      backgroundColor: line.color || '#3B82F6',
-                    }}
-                  />
-                </div>
-                <span className="vw-strategy-fallback__val">{line.valueText}</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+      {/* Animated Visual Prompt Stage (No boring plain text box!) */}
+      <AnimatedPromptStage
+        question={currentQ}
+        grade={grade}
+        isReadingPrompt={isReadingPrompt}
+        onReplay={handleSpeakQuestion}
+      />
 
       {/* CRANE-ARM LITTLE HELPER STEP-BY-STEP VISUAL SCAFFOLD PANEL (Above options for 390x844 immediate visibility!) */}
       {showScaffold && !isSolved && (
@@ -1109,9 +1221,12 @@ export const MissionStage: React.FC<MissionStageProps> = ({
 
           {/* Cargo Weight Options Dock */}
           <div className="vw-balance__dock">
-            {currentQ.options.map((opt) => {
+            {currentQ.options.map((opt, optIdx) => {
+              const letter = getOptionLetter(optIdx);
               const isSelected = selectedBalanceIds.includes(opt.id);
               const isLocked = disabledOptionIds.includes(opt.id);
+              const isSpotlight = spotlightOptionId === opt.id;
+              const isDimmed = spotlightOptionId !== null && !isSpotlight;
               const val = getOptionNumericValue(opt);
               const showGuideHand =
                 !isSolved &&
@@ -1125,13 +1240,20 @@ export const MissionStage: React.FC<MissionStageProps> = ({
                   type="button"
                   disabled={isLocked || isCoolingDown || isSolved}
                   data-locked={isLocked ? 'true' : 'false'}
+                  data-option-letter={letter}
+                  data-spotlight={isSpotlight ? 'true' : 'false'}
                   className={`vw-cargo-block ${
                     isSelected ? 'vw-cargo-block--selected' : ''
                   } ${isLocked ? 'vw-cargo-block--locked' : ''} ${
-                    showGuideHand ? 'vw-glow-gold' : ''
+                    showGuideHand && !spotlightOptionId ? 'vw-glow-gold' : ''
+                  } ${isSpotlight ? 'vw-opt--spotlight' : ''} ${
+                    isDimmed ? 'vw-opt--dimmed' : ''
                   }`}
                   onClick={() => handleToggleBalanceBlock(opt)}
                 >
+                  <span className="vw-opt-letter" aria-hidden="true">
+                    {letter}
+                  </span>
                   <span className="vw-cargo-block__emoji">
                     {opt.emoji || '📦'}
                   </span>
@@ -1205,6 +1327,7 @@ export const MissionStage: React.FC<MissionStageProps> = ({
                     className="vw-assemble__clear-btn"
                     disabled={isCoolingDown}
                     onClick={() => {
+                      stopVoiceTour();
                       audio.playSfx('tap');
                       setAssembleSlots((prev) =>
                         prev.map((id, idx) =>
@@ -1263,9 +1386,12 @@ export const MissionStage: React.FC<MissionStageProps> = ({
 
           {/* Bottom Cargo Containers Dock */}
           <div className="vw-assemble__dock">
-            {shuffledAssembleOptions.map((opt) => {
+            {shuffledAssembleOptions.map((opt, optIdx) => {
+              const letter = getOptionLetter(optIdx);
               const isPlaced = assembleSlots.includes(opt.id);
               const isLocked = disabledOptionIds.includes(opt.id);
+              const isSpotlight = spotlightOptionId === opt.id;
+              const isDimmed = spotlightOptionId !== null && !isSpotlight;
               const showGuideHand =
                 !isSolved &&
                 !isCoolingDown &&
@@ -1275,10 +1401,14 @@ export const MissionStage: React.FC<MissionStageProps> = ({
               return (
                 <div
                   key={opt.id}
+                  data-option-letter={letter}
+                  data-spotlight={isSpotlight ? 'true' : 'false'}
                   className={`vw-container-item ${
                     isPlaced ? 'vw-container-item--placed' : ''
                   } ${isLocked ? 'vw-container-item--locked' : ''} ${
-                    showGuideHand ? 'vw-glow-gold' : ''
+                    showGuideHand && !spotlightOptionId ? 'vw-glow-gold' : ''
+                  } ${isSpotlight ? 'vw-opt--spotlight' : ''} ${
+                    isDimmed ? 'vw-opt--dimmed' : ''
                   }`}
                 >
                   <button
@@ -1288,6 +1418,9 @@ export const MissionStage: React.FC<MissionStageProps> = ({
                     className="vw-container-item__main"
                     onClick={() => handlePlaceAssembleOption(opt)}
                   >
+                    <span className="vw-opt-letter" aria-hidden="true">
+                      {letter}
+                    </span>
                     {opt.emoji && (
                       <span className="vw-container-item__emoji">
                         {opt.emoji}
@@ -1308,8 +1441,8 @@ export const MissionStage: React.FC<MissionStageProps> = ({
                   <button
                     type="button"
                     className="vw-mini-speaker"
-                    onClick={(e) => handleSpeakOption(e, opt)}
-                    aria-label={`听选项 ${opt.label} 读音`}
+                    onClick={(e) => handleSpeakOption(e, opt, optIdx)}
+                    aria-label={`听选项 ${letter} ${opt.label} 读音`}
                   >
                     🔊
                   </button>
@@ -1357,25 +1490,35 @@ export const MissionStage: React.FC<MissionStageProps> = ({
           }`}
           data-testid="interaction-choice"
         >
-          {currentQ.options.map((opt) => {
+          {currentQ.options.map((opt, optIdx) => {
+            const letter = getOptionLetter(optIdx);
             const isLocked = disabledOptionIds.includes(opt.id);
             const isCorrectWinner =
               isSolved && opt.id === currentQ.correctAnswer;
+            const isSpotlight = spotlightOptionId === opt.id;
+            const isDimmed = spotlightOptionId !== null && !isSpotlight;
 
             return (
               <div
                 key={opt.id}
+                data-option-letter={letter}
+                data-spotlight={isSpotlight ? 'true' : 'false'}
                 className={`vw-choice-card ${
                   isLocked ? 'vw-choice-card--locked' : ''
-                } ${isCorrectWinner ? 'vw-choice-card--correct' : ''}`}
+                } ${isCorrectWinner ? 'vw-choice-card--correct' : ''} ${
+                  isSpotlight ? 'vw-opt--spotlight' : ''
+                } ${isDimmed ? 'vw-opt--dimmed' : ''}`}
               >
                 <button
                   type="button"
                   disabled={isLocked || isCoolingDown || isSolved}
                   data-locked={isLocked ? 'true' : 'false'}
                   className="vw-choice-card__hit"
-                  onClick={() => handlePickChoice(opt)}
+                  onClick={() => handlePickChoice(opt, optIdx)}
                 >
+                  <span className="vw-opt-letter" aria-hidden="true">
+                    {letter}
+                  </span>
                   <span className="vw-choice-card__emoji">
                     {opt.emoji || '🎯'}
                   </span>
@@ -1394,8 +1537,8 @@ export const MissionStage: React.FC<MissionStageProps> = ({
                 <button
                   type="button"
                   className="vw-mini-speaker vw-choice-card__speaker"
-                  onClick={(e) => handleSpeakOption(e, opt)}
-                  aria-label={`听选项 ${opt.label} 的声音`}
+                  onClick={(e) => handleSpeakOption(e, opt, optIdx)}
+                  aria-label={`听选项 ${letter} ${opt.label} 的声音`}
                 >
                   🔊
                 </button>

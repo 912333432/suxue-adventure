@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AudioController } from '../types';
+import { AudioController, SpeechStep } from '../types';
 
 const AUDIO_MUTE_STORAGE_KEY = 'suxue_audio_muted_v1';
 const PREFERRED_ZH_VOICE_KEY = 'suxue_preferred_zh_voice_v1';
@@ -23,6 +23,8 @@ export interface ShellAudioController extends AudioController {
   previewZhVoice: (uriOverride?: string) => void;
   activateVoiceCompanion: (welcomeText?: string, profileId?: string) => void;
   resetForProfile: (profileId: string, welcomeText?: string) => void;
+  speakSequence: (steps: SpeechStep[]) => void;
+  cancelSpeech: () => void;
 }
 
 /**
@@ -221,6 +223,39 @@ export function useAudioController(): ShellAudioController {
   const currentProfileIdRef = useRef<string | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
 
+  // Sequence cancellation token and fallback timer ref for speakSequence
+  const seqTokenRef = useRef<number>(0);
+  const seqTimerRef = useRef<number | null>(null);
+  const activeStepOnEndRef = useRef<(() => void) | null>(null);
+
+  const clearSeqTimer = useCallback(() => {
+    if (seqTimerRef.current !== null && typeof window !== 'undefined') {
+      window.clearTimeout(seqTimerRef.current);
+      seqTimerRef.current = null;
+    }
+  }, []);
+
+  const cancelSpeech = useCallback(() => {
+    seqTokenRef.current += 1;
+    clearSeqTimer();
+    if (activeStepOnEndRef.current) {
+      const cb = activeStepOnEndRef.current;
+      activeStepOnEndRef.current = null;
+      try {
+        cb();
+      } catch {
+        // Ignore callback errors
+      }
+    }
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // Ignore
+      }
+    }
+  }, [clearSeqTimer]);
+
   // Listen for asynchronous voice list loading (critical for Edge Online Natural & Chrome Google voices)
   useEffect(() => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
@@ -253,6 +288,13 @@ export function useAudioController(): ShellAudioController {
       };
     }
   }, []);
+
+  // Cleanup any pending sequence timer on unmount
+  useEffect(() => {
+    return () => {
+      clearSeqTimer();
+    };
+  }, [clearSeqTimer]);
 
   const availableZhVoices = useMemo(() => {
     const zhList = availableVoices.filter((v) => isLanguageMatch(v.lang, 'zh-CN'));
@@ -329,6 +371,8 @@ export function useAudioController(): ShellAudioController {
       voiceUriOverride?: string
     ) => {
       if ((!forceUnmuted && muted) || !text) return;
+      cancelSpeech();
+
       const sanitized = sanitizeSpeechText(text);
       const displayCaption = sanitized || text.trim();
       const resolvedLang = lang ?? detectDefaultLang(sanitized || text);
@@ -377,7 +421,7 @@ export function useAudioController(): ShellAudioController {
         // Safe fallback in headless environments
       }
     },
-    [muted, availableVoices, resolveVoiceForUtterance]
+    [muted, availableVoices, resolveVoiceForUtterance, cancelSpeech]
   );
 
   const speak = useCallback(
@@ -385,6 +429,113 @@ export function useAudioController(): ShellAudioController {
       speakInternal(text, lang, slow, false);
     },
     [speakInternal]
+  );
+
+  const speakSequence = useCallback(
+    (steps: SpeechStep[]) => {
+      cancelSpeech();
+      if (!steps || steps.length === 0) return;
+
+      const myToken = seqTokenRef.current;
+      const canUseTts =
+        !muted &&
+        typeof window !== 'undefined' &&
+        'speechSynthesis' in window &&
+        typeof SpeechSynthesisUtterance !== 'undefined';
+
+      const runStep = (idx: number) => {
+        if (seqTokenRef.current !== myToken) return;
+        if (idx >= steps.length) {
+          activeStepOnEndRef.current = null;
+          return;
+        }
+
+        const step = steps[idx];
+        const sanitized = sanitizeSpeechText(step.text);
+        const displayCaption = sanitized || step.text.trim();
+        const resolvedLang = step.lang ?? detectDefaultLang(sanitized || step.text);
+
+        if (displayCaption && !muted) {
+          setLastSpokenText(displayCaption);
+          setLastSpokenProfileId(currentProfileIdRef.current);
+        }
+
+        let finished = false;
+        const finishStep = () => {
+          if (finished || seqTokenRef.current !== myToken) return;
+          finished = true;
+          clearSeqTimer();
+          activeStepOnEndRef.current = null;
+          try {
+            step.onEnd?.();
+          } catch {
+            // Ignore callback errors
+          }
+          if (seqTokenRef.current === myToken) {
+            runStep(idx + 1);
+          }
+        };
+
+        activeStepOnEndRef.current = () => {
+          try {
+            step.onEnd?.();
+          } catch {
+            // Ignore callback errors
+          }
+        };
+
+        try {
+          step.onStart?.();
+        } catch {
+          // Ignore callback errors
+        }
+
+        if (!canUseTts || !sanitized) {
+          // When muted or TTS unavailable, still pace through onStart/onEnd so option highlights run cleanly
+          seqTimerRef.current = window.setTimeout(finishStep, 750);
+          return;
+        }
+
+        // Timeout safety net in case browser skips utterance.onend
+        const timeoutMs = Math.max(1400, sanitized.length * 260);
+        seqTimerRef.current = window.setTimeout(finishStep, timeoutMs);
+
+        try {
+          const utterance = new SpeechSynthesisUtterance(sanitized);
+          utterance.lang = resolvedLang;
+          utterance.rate = step.slow ? 0.9 : 1.0;
+          utterance.pitch = 1.0;
+
+          const liveVoices =
+            window.speechSynthesis.getVoices?.() ?? availableVoices;
+          const matchedVoice = resolveVoiceForUtterance(
+            liveVoices.length > 0 ? liveVoices : availableVoices,
+            resolvedLang
+          );
+          if (matchedVoice) {
+            try {
+              utterance.voice = matchedVoice;
+            } catch {
+              (
+                utterance as unknown as {
+                  __selectedVoice?: SpeechSynthesisVoice;
+                }
+              ).__selectedVoice = matchedVoice;
+            }
+          }
+
+          utterance.onend = () => finishStep();
+          utterance.onerror = () => finishStep();
+
+          window.speechSynthesis.speak(utterance);
+        } catch {
+          // Fallback timer will advance cleanly
+        }
+      };
+
+      runStep(0);
+    },
+    [muted, availableVoices, resolveVoiceForUtterance, cancelSpeech, clearSeqTimer]
   );
 
   const previewZhVoice = useCallback(
@@ -496,16 +647,12 @@ export function useAudioController(): ShellAudioController {
       } catch {
         // Ignore
       }
-      if (next && typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        try {
-          window.speechSynthesis.cancel();
-        } catch {
-          // Ignore
-        }
+      if (next) {
+        cancelSpeech();
       }
       return next;
     });
-  }, []);
+  }, [cancelSpeech]);
 
   const activateVoiceCompanion = useCallback(
     (
@@ -535,20 +682,14 @@ export function useAudioController(): ShellAudioController {
     (profileId: string, welcomeText?: string) => {
       currentProfileIdRef.current = profileId;
       setLastSpokenProfileId(profileId);
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        try {
-          window.speechSynthesis.cancel();
-        } catch {
-          // Ignore
-        }
-      }
+      cancelSpeech();
       if (voiceUnlocked && !muted && welcomeText) {
         speakInternal(welcomeText, 'zh-CN', false, false);
       } else {
         setLastSpokenText('');
       }
     },
-    [voiceUnlocked, muted, speakInternal]
+    [voiceUnlocked, muted, speakInternal, cancelSpeech]
   );
 
   return useMemo(
@@ -556,6 +697,8 @@ export function useAudioController(): ShellAudioController {
       muted,
       toggleMute,
       speak,
+      speakSequence,
+      cancelSpeech,
       playSfx,
       voiceUnlocked,
       lastSpokenText,
@@ -572,6 +715,8 @@ export function useAudioController(): ShellAudioController {
       muted,
       toggleMute,
       speak,
+      speakSequence,
+      cancelSpeech,
       playSfx,
       voiceUnlocked,
       lastSpokenText,

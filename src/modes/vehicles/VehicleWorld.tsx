@@ -67,6 +67,8 @@ function savePaintMap(profileId: string, map: Record<string, number>): void {
   }
 }
 
+const BATCH_SIZE = 6;
+
 export const VehicleWorld: React.FC<WorldProps> = ({
   profile,
   grade,
@@ -78,10 +80,13 @@ export const VehicleWorld: React.FC<WorldProps> = ({
   onUnlockVehicle,
   onSelectVehicle,
   onUnlockCity,
+  onGenerateQuestions,
 }) => {
   const [activeView, setActiveView] = useState<'home' | 'mission' | 'garage'>(
     'home'
   );
+  const [activeSubject, setActiveSubject] = useState<SubjectId | null>(null);
+  const [batchRound, setBatchRound] = useState<number>(0);
   const [missionEntries, setMissionEntries] = useState<MissionQueueEntry[]>([]);
   const [missionTitle, setMissionTitle] = useState<string>('');
   const [siteIdx, setSiteIdx] = useState<number>(0);
@@ -97,6 +102,8 @@ export const VehicleWorld: React.FC<WorldProps> = ({
   useEffect(() => {
     setPaintMap(loadPaintMap(profile.id));
     setActiveView('home');
+    setActiveSubject(null);
+    setBatchRound(0);
     setShowSloganBubble(false);
   }, [profile.id, grade]);
 
@@ -142,6 +149,10 @@ export const VehicleWorld: React.FC<WorldProps> = ({
 
   // Questions filtered by active grade (fallback to vehicle-grade questions if empty)
   const effectiveGrade: GradeId = isVehicleGrade(grade) ? grade : 'k3';
+  const isEarlyKid = effectiveGrade === 'k1' || effectiveGrade === 'k3';
+  const ageBand = isEarlyKid ? 'k' : 'g12';
+  const bandClass = isEarlyKid ? 'vw-band--k' : 'vw-band--g12';
+
   const gradeQuestions = useMemo(() => {
     const exact = questions.filter((q) => q.grade === effectiveGrade);
     if (exact.length > 0) return exact;
@@ -206,15 +217,19 @@ export const VehicleWorld: React.FC<WorldProps> = ({
     audio.speak(`欢迎来到${siteLabel}！${factLabel}`, 'zh-CN');
   };
 
-  const handleStartSubjectMission = (subject: SubjectId) => {
-    const pool = gradeQuestions.filter((q) => q.subject === subject);
-    if (pool.length === 0) {
-      audio.playSfx('hint');
-      audio.speak('该工地正在备料中，先去旁边的工地看看吧！', 'zh-CN');
-      return;
+  const buildSubjectBatch = (subject: SubjectId, round: number): MissionQueueEntry[] => {
+    // Prefer runtime random generator (#38) so every session generates fresh questions!
+    if (typeof onGenerateQuestions === 'function') {
+      const generated = onGenerateQuestions(effectiveGrade, subject, BATCH_SIZE);
+      if (Array.isArray(generated) && generated.length > 0) {
+        return generated.map((q) => ({ question: q, isReviewVariant: false }));
+      }
     }
 
-    // Put unfinished questions first so kids always see fresh puzzles
+    const pool = gradeQuestions.filter((q) => q.subject === subject);
+    if (pool.length === 0) return [];
+
+    // Fallback: prioritize unfinished questions from static pool
     const unfinished = pool.filter(
       (q) => !profile.completedQuestionIds.includes(q.id)
     );
@@ -223,15 +238,43 @@ export const VehicleWorld: React.FC<WorldProps> = ({
     );
     const ordered = [...unfinished, ...finished];
 
-    const queue: MissionQueueEntry[] = ordered.map((q) => ({
-      question: q,
-      isReviewVariant: false,
-    }));
+    if (ordered.length <= BATCH_SIZE) {
+      return ordered.map((q) => ({ question: q, isReviewVariant: false }));
+    }
+
+    const start = (round * BATCH_SIZE) % ordered.length;
+    const picked: typeof ordered = [];
+    for (let i = 0; i < Math.min(BATCH_SIZE, ordered.length); i++) {
+      picked.push(ordered[(start + i) % ordered.length]);
+    }
+    return picked.map((q) => ({ question: q, isReviewVariant: false }));
+  };
+
+  const handleStartSubjectMission = (subject: SubjectId) => {
+    const queue = buildSubjectBatch(subject, 0);
+    if (queue.length === 0) {
+      audio.playSfx('hint');
+      audio.speak('该工地正在备料中，先去旁边的工地看看吧！', 'zh-CN');
+      return;
+    }
 
     audio.playSfx('tap');
+    setActiveSubject(subject);
+    setBatchRound(0);
     setMissionTitle(SUBJECT_SITE_CARDS[subject].siteName);
     setMissionEntries(queue);
     setActiveView('mission');
+  };
+
+  const handleStartAnotherBatch = () => {
+    if (!activeSubject) {
+      setActiveView('home');
+      return;
+    }
+    const nextRound = batchRound + 1;
+    const queue = buildSubjectBatch(activeSubject, nextRound);
+    setBatchRound(nextRound);
+    setMissionEntries(queue);
   };
 
   const handleStartReviewCamp = () => {
@@ -244,13 +287,17 @@ export const VehicleWorld: React.FC<WorldProps> = ({
       return;
     }
 
-    const queue: MissionQueueEntry[] = pendingReviews.map((record) => ({
-      question: record.variantQuestion,
-      isReviewVariant: true,
-      originalQuestionId: record.originalQuestionId,
-    }));
+    const queue: MissionQueueEntry[] = pendingReviews
+      .slice(0, BATCH_SIZE)
+      .map((record) => ({
+        question: record.variantQuestion,
+        isReviewVariant: true,
+        originalQuestionId: record.originalQuestionId,
+      }));
 
     audio.playSfx('tap');
+    setActiveSubject(null);
+    setBatchRound(0);
     setMissionTitle('检修特训营 · 变式重练');
     setMissionEntries(queue);
     setActiveView('mission');
@@ -258,7 +305,11 @@ export const VehicleWorld: React.FC<WorldProps> = ({
 
   if (activeView === 'garage') {
     return (
-      <div ref={worldRootRef} className="vw-root">
+      <div
+        ref={worldRootRef}
+        className={`vw-root ${bandClass}`}
+        data-age-band={ageBand}
+      >
         <GarageModal
           profile={profile}
           audio={audio}
@@ -273,15 +324,29 @@ export const VehicleWorld: React.FC<WorldProps> = ({
   }
 
   if (activeView === 'mission') {
+    const subjPoolCount = activeSubject
+      ? gradeQuestions.filter((q) => q.subject === activeSubject).length
+      : 0;
     return (
-      <div ref={worldRootRef} className="vw-root">
+      <div
+        ref={worldRootRef}
+        className={`vw-root ${bandClass}`}
+        data-age-band={ageBand}
+      >
         <MissionStage
           entries={missionEntries}
           title={missionTitle}
+          grade={effectiveGrade}
           profile={profile}
           cities={cities}
           audio={audio}
           paintMap={paintMap}
+          hasMoreQuestions={
+            typeof onGenerateQuestions === 'function' || subjPoolCount > BATCH_SIZE
+          }
+          onStartAnotherBatch={
+            activeSubject ? handleStartAnotherBatch : undefined
+          }
           onCompleteQuestion={onCompleteQuestion}
           onUnlockVehicle={onUnlockVehicle}
           onSelectVehicle={onSelectVehicle}
@@ -298,7 +363,8 @@ export const VehicleWorld: React.FC<WorldProps> = ({
   return (
     <div
       ref={worldRootRef}
-      className="vw-root"
+      className={`vw-root ${bandClass}`}
+      data-age-band={ageBand}
       data-testid="vehicle-world-home"
     >
       {/* Jiangsu Infrastructure Construction Site Banner */}
@@ -498,7 +564,7 @@ export const VehicleWorld: React.FC<WorldProps> = ({
                   <div className="vw-subject-card__desc">{meta.textbook}</div>
                   <div className="vw-subject-card__progress">
                     <span>
-                      ⭐ {doneCount}/{subQs.length} 关
+                      ⭐ 已闯 {doneCount}/{subQs.length} 关
                     </span>
                   </div>
 

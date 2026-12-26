@@ -1535,3 +1535,146 @@ button {
   line-height: 1.5;
 }
 
+/* ==========================================================================
+   4 Distinct Age-Band Shell Skins (data-age-band)
+   - k1-k3: 暖奶油绘本糖果风 (3-6岁幼儿)
+   - g1-g2: 晴空工程蓝图实训风 (6-8岁小学低段)
+   - g3-g4: 青绿江南水墨奇遇风 (8-10岁小学中段)
+   - g5-g6: 深空金陵机甲战术风 (10-12岁小学高段)
+   ========================================================================== */
+
+/* 1. k1-k3: Warm Cream Picture-Book Candy */
+.phone-stage-backdrop.age-band-k1-k3 {
+  background: linear-gradient(150deg, #FFF7E0 0%, #FFE8C2 48%, #E6F8EE 100%);
+}
+.phone-viewport.age-band-k1-k3 {
+  background-color: #FFFBF0;
+}
+.shell-topbar.topbar-band-k1-k3 {
+  background: linear-gradient(180deg, #FFF8E1 0%, #FFECB3 100%);
+  border-bottom: 2px solid #FCD34D;
+}
+.topbar-band-k1-k3 .topbar-btn {
+  border-radius: 20px;
+  border-color: #FCD34D;
+  background: #FFFFFF;
+}
+.topbar-band-k1-k3 .topbar-parent-btn {
+  background: #B45309;
+  border-color: #92400E;
+  color: #FFFFFF;
+}
+
+/* 2. g1-g2: Sky-Blue Engineering Blueprint Training */
+.phone-stage-backdrop.age-band-g1-g2 {
+  background: linear-gradient(145deg, #DBEAFE 0%, #BAE6FD 52%, #FFEDD5 100%);
+}
+.phone-viewport.age-band-g1-g2 {
+  background-color: #F0F9FF;
+}
+.shell-topbar.topbar-band-g1-g2 {
+  background: linear-gradient(180deg, #E0F2FE 0%, #BAE6FD 100%);
+  border-bottom: 2px solid #38BDF8;
+}
+.topbar-band-g1-g2 .topbar-btn {
+  border-radius: 13px;
+  border-color: #7DD3FC;
+  background: #FFFFFF;
+}
+.topbar-band-g1-g2 .profile-avatar-chip {
+  background: #DBEAFE;
+}
+.topbar-band-g1-g2 .topbar-parent-btn {
+  background: #0369A1;
+  border-color: #075985;
+  color: #FFFFFF;
+}
+
+/* 3. g3-g4: Celadon Jiangnan Ink-Wash Scroll */
+.phone-stage-backdrop.age-band-g3-g4 {
+  background: linear-gradient(145deg, #E6F4EF 0%, #F7F5EA 55%, #D9EFE7 100%);
+}
+.phone-viewport.age-band-g3-g4 {
+  background-color: #F8F7F0;
+}
+.shell-topbar.topbar-band-g3-g4 {
+  background: linear-gradient(180deg, #FBF9F1 0%, #E7F3EE 100%);
+  border-bottom: 1.5px solid #6EE7B7;
+}
+.topbar-band-g3-g4 .topbar-btn {
+  border-radius: 12px;
+  border-color: #99D5C4;
+  background: #FFFEFA;
+  color: #134E4A;
+}
+.topbar-band-g3-g4 .profile-avatar-chip {
+  background: #CCFBF1;
+}
+.topbar-band-g3-g4 .topbar-parent-btn {
+  background: #0F766E;
+  border-color: #115E59;
+  color: #F0FDFA;
+}
+
+/* 4. g5-g6: Deep-Space Jinling Mecha Tactical Console */
+.phone-stage-backdrop.age-band-g5-g6 {
+  background: linear-gradient(145deg, #0B1220 0%, #111D35 55%, #0D2233 100%);
+}
+.phone-viewport.age-band-g5-g6 {
+  background-color: #0A1324;
+  color: #E2E8F0;
+}
+.shell-topbar.topbar-band-g5-g6 {
+  background: linear-gradient(180deg, #0F172A 0%, #13213B 100%);
+  border-bottom: 1.5px solid rgba(56, 189, 248, 0.35);
+}
+.topbar-band-g5-g6 .topbar-btn {
+  border-radius: 10px;
+  border-color: rgba(56, 189, 248, 0.35);
+  background: #172642;
+  color: #E0F2FE;
+  box-shadow: 0 2px 10px rgba(2, 132, 199, 0.18);
+}
+.topbar-band-g5-g6 .profile-avatar-chip {
+  background: rgba(56, 189, 248, 0.18);
+}
+.topbar-band-g5-g6 .profile-stars-text {
+  color: #FBBF24;
+}
+.topbar-band-g5-g6 .topbar-grade-btn {
+  background: #132744;
+  border-color: rgba(251, 191, 36, 0.45);
+  color: #FEF3C7;
+}
+.topbar-band-g5-g6 .topbar-parent-btn {
+  background: #0284C7;
+  border-color: #38BDF8;
+  color: #FFFFFF;
+}
+.topbar-band-g5-g6 .grade-dropdown-sheet {
+  background: #0F172A;
+  border-color: rgba(56, 189, 248, 0.4);
+  color: #E2E8F0;
+}
+.topbar-band-g5-g6 .grade-group-label {
+  color: #93C5FD;
+}
+.topbar-band-g5-g6 .grade-option-btn {
+  background: #172642;
+  border-color: rgba(148, 163, 184, 0.25);
+  color: #E2E8F0;
+}
+.topbar-band-g5-g6 .grade-opt-age {
+  color: #94A3B8;
+}
+.topbar-band-g5-g6 .grade-option-btn.is-active-hero {
+  background: rgba(14, 165, 233, 0.22);
+  border-color: #38BDF8;
+  color: #E0F2FE;
+}
+/* Ensure modals inside dark g5-g6 viewport remain crisp high-contrast light cards */
+.viewport-hero.age-band-g5-g6 .shell-sheet {
+  color: var(--ink-strong);
+}
+
+

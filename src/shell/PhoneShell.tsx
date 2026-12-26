@@ -1,6 +1,15 @@
 import React from 'react';
 import { GradeId, isVehicleGrade } from '../types';
 
+export type AgeBandId = 'k1-k3' | 'g1-g2' | 'g3-g4' | 'g5-g6';
+
+export function getAgeBand(grade: GradeId): AgeBandId {
+  if (grade === 'k1' || grade === 'k3') return 'k1-k3';
+  if (grade === 'g1' || grade === 'g2') return 'g1-g2';
+  if (grade === 'g3' || grade === 'g4') return 'g3-g4';
+  return 'g5-g6';
+}
+
 interface PhoneShellProps {
   grade: GradeId;
   toastMessage?: string | null;
@@ -19,17 +28,20 @@ export const PhoneShell: React.FC<PhoneShellProps> = ({
   overlays,
 }) => {
   const vehicleTheme = isVehicleGrade(grade);
+  const ageBand = getAgeBand(grade);
 
   return (
     <div
-      className={`phone-stage-backdrop ${
+      data-age-band={ageBand}
+      className={`phone-stage-backdrop age-band-${ageBand} ${
         vehicleTheme ? 'stage-vehicle' : 'stage-hero'
       }`}
     >
       <div className="phone-frame-bezel">
         <div
           id="phone-viewport"
-          className={`phone-viewport ${
+          data-age-band={ageBand}
+          className={`phone-viewport age-band-${ageBand} ${
             vehicleTheme ? 'viewport-vehicle' : 'viewport-hero'
           }`}
         >

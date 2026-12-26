@@ -1,8 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { K2_QUESTIONS } from '../src/data/k2';
-import { G36_QUESTIONS, JIANGSU_CITIES } from '../src/data/g36';
+import { K2_QUESTIONS, K2_QUESTION_TYPES, generateK2Questions } from '../src/data/k2';
+import {
+  G36_QUESTIONS,
+  G36_QUESTION_TYPES,
+  JIANGSU_CITIES,
+  generateG36Questions,
+} from '../src/data/g36';
 import { VEHICLES_CATALOG } from '../src/modes/vehicles';
 import { HEROES_CATALOG } from '../src/modes/heroes';
 import {
@@ -587,6 +592,75 @@ describe('White-box QA Verification Suite — 苏学奇遇记', () => {
       );
       expect(audioSrc).not.toContain('1.05');
       expect(audioSrc).not.toContain("'triangle'");
+    });
+  });
+
+  describe('6. 1,000+ Scale Curriculum & Runtime Random Question Generator (#35 & #38)', () => {
+    it('expands total static pool to 1,000+ questions (each of 32 grade×subject cells has >= 16 main questions)', () => {
+      const totalAll = (K2_QUESTIONS.length + G36_QUESTIONS.length) * 2;
+      expect(totalAll).toBeGreaterThanOrEqual(1000);
+      expect(K2_QUESTION_TYPES.length).toBeGreaterThanOrEqual(12);
+      expect(G36_QUESTION_TYPES.length).toBeGreaterThanOrEqual(12);
+
+      for (const grade of ALL_GRADES) {
+        for (const subject of ALL_SUBJECTS) {
+          const count = allMainQuestions.filter(
+            (q) => q.grade === grade && q.subject === subject
+          ).length;
+          expect(
+            count,
+            `Cell [${grade} × ${subject}] must have >= 16 main questions, got ${count}`
+          ).toBeGreaterThanOrEqual(16);
+        }
+      }
+    });
+
+    it('generateK2Questions produces genuinely different random prompts/numbers on consecutive calls', () => {
+      const run1 = generateK2Questions('k3', 'math', 6, 101);
+      const run2 = generateK2Questions('k3', 'math', 6, 202);
+      expect(run1).toHaveLength(6);
+      expect(run2).toHaveLength(6);
+
+      const prompts1 = run1.map((q) => q.prompt);
+      const prompts2 = run2.map((q) => q.prompt);
+      expect(prompts1).not.toEqual(prompts2);
+
+      for (const q of [...run1, ...run2]) {
+        expect(q.id.length).toBeGreaterThan(0);
+        expect(q.variant.id).not.toBe(q.id);
+        expect(q.scaffold.steps.length).toBeGreaterThanOrEqual(2);
+        if (q.interaction === 'choice') {
+          expect(q.options.some((o) => o.id === q.correctAnswer)).toBe(true);
+        }
+      }
+    });
+
+    it('generateG36Questions produces fresh random G4-G6 questions including composite combo types (e.g. 一元一次方程 × 分数)', () => {
+      const g5Run1 = generateG36Questions('g5', 'math', 6, undefined, 1001);
+      const g5Run2 = generateG36Questions('g5', 'math', 6, undefined, 2002);
+      expect(g5Run1).toHaveLength(6);
+      expect(g5Run2).toHaveLength(6);
+      expect(g5Run1.map((q) => q.prompt)).not.toEqual(g5Run2.map((q) => q.prompt));
+
+      const g6Run1 = generateG36Questions('g6', 'math', 6, undefined, 3003);
+      const g6Run2 = generateG36Questions('g6', 'math', 6, undefined, 4004);
+      expect(g6Run1.map((q) => q.prompt)).not.toEqual(g6Run2.map((q) => q.prompt));
+
+      const allComposite = [...g5Run1, ...g6Run1];
+      const hasComboTag = allComposite.some(
+        (q) =>
+          (q.comboTags && q.comboTags.length >= 2) ||
+          (q.typeTag && q.typeTag.includes('×'))
+      );
+      expect(hasComboTag).toBe(true);
+
+      for (const q of [...g5Run1, ...g6Run1]) {
+        expect(q.variant.id).not.toBe(q.id);
+        expect(q.scaffold.steps.length).toBeGreaterThanOrEqual(2);
+        if (q.interaction === 'choice' || q.interaction === 'strategy') {
+          expect(q.options.some((o) => o.id === q.correctAnswer)).toBe(true);
+        }
+      }
     });
   });
 });

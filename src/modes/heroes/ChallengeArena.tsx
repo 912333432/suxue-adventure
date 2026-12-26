@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AudioController,
@@ -9,11 +9,14 @@ import {
   QuestionCore,
   QuestionItem,
   QuestionOption,
+  SpeechStep,
   SUBJECT_META,
 } from '../../types';
 import { FALLBACK_JIANGSU_CITIES, HEROES_CATALOG } from './catalog';
 import { HeroAvatar } from './HeroAvatar';
 import { StrategyPanel } from './StrategyPanel';
+
+export type HeroBand = 'jiangnan' | 'mecha';
 
 export interface ArenaTask {
   question: QuestionItem | QuestionCore;
@@ -22,6 +25,7 @@ export interface ArenaTask {
 }
 
 export interface ChallengeArenaProps {
+  heroBand: HeroBand;
   modeTitle: string;
   modeKind: 'city' | 'subject' | 'review';
   targetCityId?: JiangsuCityId;
@@ -39,11 +43,11 @@ export interface ChallengeArenaProps {
   }) => void;
   onUnlockCity: (cityId: JiangsuCityId) => void;
   onUnlockHero: (heroId: string) => void;
+  onNextBatch?: () => void;
   onExit: () => void;
 }
 
-const GUOFENG_SEALS = ['甲', '乙', '丙', '丁', '戊', '己'];
-const TACTICAL_CODES = ['A', 'B', 'C', 'D', 'E', 'F'];
+const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
 const VISUAL_TYPE_LABELS: Record<string, string> = {
   'line-diagram': '📐 线段倍比图示',
@@ -54,6 +58,7 @@ const VISUAL_TYPE_LABELS: Record<string, string> = {
 };
 
 export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
+  heroBand,
   modeTitle,
   modeKind,
   targetCityId,
@@ -66,6 +71,7 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
   onCompleteQuestion,
   onUnlockCity,
   onUnlockHero,
+  onNextBatch,
   onExit,
 }) => {
   const [taskIndex, setTaskIndex] = useState(0);
@@ -79,6 +85,10 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
   const [assembleSlotFeedback, setAssembleSlotFeedback] = useState<Record<number, 'ok' | 'fix'>>({});
   const [balancePickedIds, setBalancePickedIds] = useState<string[]>([]);
   const [lockedBalanceKeys, setLockedBalanceKeys] = useState<string[]>([]);
+
+  // Sequential A/B/C/D read-aloud spotlight state
+  const [spotlightOptionId, setSpotlightOptionId] = useState<string | null>(null);
+  const [isReadingSequence, setIsReadingSequence] = useState(false);
 
   // Anti-guessing scaffold & 1.2s buffer state
   const [hadMistake, setHadMistake] = useState(false);
@@ -98,6 +108,7 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
   const bufferLockRef = useRef<boolean>(false);
   const solvedRef = useRef<boolean>(false);
   const timerRef = useRef<number | null>(null);
+  const readActiveRef = useRef<boolean>(true);
 
   const activeCities = cities.length > 0 ? cities : FALLBACK_JIANGSU_CITIES;
   const currentTask: ArenaTask | undefined = tasks[taskIndex];
@@ -121,8 +132,74 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
     );
   }, [currentQuestion?.heroId, profile.selectedHero]);
 
+  const stopReadSequence = useCallback(() => {
+    setSpotlightOptionId(null);
+    setIsReadingSequence(false);
+    audio.cancelSpeech?.();
+  }, [audio]);
+
+  const startGuidedReadAloud = useCallback(
+    (q: QuestionItem | QuestionCore) => {
+      const qIsEnglish = q.subject === 'english' || q.voiceLang === 'en-US';
+      const qLang: 'zh-CN' | 'en-US' = q.voiceLang ?? (qIsEnglish ? 'en-US' : 'zh-CN');
+
+      // Only run A/B/C/D spotlight sequence for choice / strategy questions
+      const hasLetteredOptions = q.interaction === 'choice' || q.interaction === 'strategy';
+      if (!audio.speakSequence) {
+        audio.speak(q.voiceText, qLang);
+        return;
+      }
+
+      setSpotlightOptionId(null);
+      setIsReadingSequence(true);
+
+      const steps: SpeechStep[] = [
+        {
+          text: q.voiceText,
+          lang: qLang,
+          onStart: () => {
+            if (readActiveRef.current) setSpotlightOptionId(null);
+          },
+        },
+      ];
+
+      if (hasLetteredOptions && q.options.length > 0) {
+        q.options.forEach((opt, idx) => {
+          const letter = OPTION_LETTERS[idx] ?? String(idx + 1);
+          const optText = (opt.audioText || opt.label).trim();
+          const optLang: 'zh-CN' | 'en-US' =
+            qIsEnglish && /^[A-Za-z0-9\s.,!?'":;-]+$/.test(optText) ? 'en-US' : 'zh-CN';
+          steps.push({
+            text: `${letter}，${optText}`,
+            lang: optLang,
+            onStart: () => {
+              if (readActiveRef.current) setSpotlightOptionId(opt.id);
+            },
+            onEnd: () => {
+              if (readActiveRef.current && idx === q.options.length - 1) {
+                setSpotlightOptionId(null);
+                setIsReadingSequence(false);
+              }
+            },
+          });
+        });
+      } else {
+        steps[0].onEnd = () => {
+          if (readActiveRef.current) {
+            setSpotlightOptionId(null);
+            setIsReadingSequence(false);
+          }
+        };
+      }
+
+      audio.speakSequence(steps);
+    },
+    [audio]
+  );
+
   // Reset per-question states whenever taskIndex or question changes
   useEffect(() => {
+    readActiveRef.current = true;
     lockedOptionsRef.current = new Set();
     bufferLockRef.current = false;
     solvedRef.current = false;
@@ -138,6 +215,8 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
     setAssembleSlotFeedback({});
     setBalancePickedIds([]);
     setLockedBalanceKeys([]);
+    setSpotlightOptionId(null);
+    setIsReadingSequence(false);
     setHadMistake(false);
     setIsSolved(false);
     setShowScaffoldModal(false);
@@ -146,7 +225,18 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
     setEarnedStarsBanner(0);
     setUnlockedCityBanner(null);
     setUnlockedHeroBanner(null);
+
+    return () => {
+      readActiveRef.current = false;
+    };
   }, [taskIndex, currentQuestion?.id]);
+
+  // Reset batch progress when tasks array changes (e.g., "换一组新题")
+  useEffect(() => {
+    setTaskIndex(0);
+    setStageSummaryOpen(false);
+    setStageFirstTryCount(0);
+  }, [tasks]);
 
   // Keep top navigation bar visible at scrollTop = 0 when entering or advancing stages
   useEffect(() => {
@@ -161,18 +251,22 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
     }
   }, [taskIndex, currentQuestion?.id, stageSummaryOpen]);
 
-  // Cleanup timer on unmount
+  // Cleanup timer & speech sequence on unmount
   useEffect(() => {
     return () => {
+      readActiveRef.current = false;
       if (timerRef.current !== null) {
         window.clearInterval(timerRef.current);
       }
+      audio.cancelSpeech?.();
     };
-  }, []);
+  }, [audio]);
 
-  const triggerScaffoldWithBuffer = () => {
+  const triggerScaffoldWithBuffer = (echoText?: string) => {
     if (!currentQuestion) return;
     bufferLockRef.current = true;
+    setSpotlightOptionId(null);
+    setIsReadingSequence(false);
     setHadMistake(true);
     setHasSeenScaffold(true);
     setShowScaffoldModal(true);
@@ -180,7 +274,16 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
     onUpdateCombo(0);
 
     audio.playSfx('hint');
-    audio.speak(currentQuestion.scaffold.voicePrompt, 'zh-CN', true);
+    if (echoText && audio.speakSequence) {
+      audio.speakSequence([
+        { text: echoText, lang: 'zh-CN' },
+        { text: currentQuestion.scaffold.voicePrompt, lang: 'zh-CN', slow: true },
+      ]);
+    } else if (echoText) {
+      audio.speak(`${echoText} ${currentQuestion.scaffold.voicePrompt}`, 'zh-CN', true);
+    } else {
+      audio.speak(currentQuestion.scaffold.voicePrompt, 'zh-CN', true);
+    }
 
     if (timerRef.current !== null) {
       window.clearInterval(timerRef.current);
@@ -200,9 +303,11 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
     }, 100);
   };
 
-  const handleSolveSuccess = (rightOptionId?: string) => {
+  const handleSolveSuccess = (rightOptionId?: string, echoText?: string) => {
     if (!currentQuestion || solvedRef.current) return;
     solvedRef.current = true;
+    setSpotlightOptionId(null);
+    setIsReadingSequence(false);
     setIsSolved(true);
     if (rightOptionId) {
       setSelectedRightId(rightOptionId);
@@ -226,9 +331,6 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
       originalQuestionId: currentTask?.originalQuestionId,
     });
 
-    // Check City Unlock:
-    // 1) In city exploration mode, clearing the final guardian stage task (or first-try guardian clear on last active-grade question) unlocks target city
-    // 2) On streak >= 2 ("连闯成功") in any mode, unlocks currentQuestion.cityId
     const isFinalTask = taskIndex >= tasks.length - 1;
     const candidateCityId: JiangsuCityId =
       modeKind === 'city' && targetCityId ? targetCityId : currentQuestion.cityId;
@@ -244,6 +346,23 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
       audio.playSfx('fanfare');
     } else {
       audio.playSfx('success');
+    }
+
+    // Echo user selection followed by celebratory confirmation
+    const praiseText = firstTry
+      ? isRev
+        ? '太棒了，变式题一次破阵，获得双倍星星！'
+        : '回答正确，破阵成功！'
+      : '想通啦，闯关成功！';
+    if (echoText && audio.speakSequence) {
+      audio.speakSequence([
+        { text: echoText, lang: 'zh-CN' },
+        { text: praiseText, lang: 'zh-CN' },
+      ]);
+    } else if (echoText) {
+      audio.speak(`${echoText} ${praiseText}`, 'zh-CN');
+    } else {
+      audio.speak(praiseText, 'zh-CN');
     }
 
     // Check Hero Unlock based on projected stars
@@ -278,16 +397,18 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
     const cityUnlockedNow =
       targetCityId &&
       (profile.unlockedCities.includes(targetCityId) || unlockedCityBanner?.id === targetCityId);
-    const targetCityMeta = activeCities.find((c) => c.id === (targetCityId ?? currentCity.id)) ?? currentCity;
+    const targetCityMeta =
+      activeCities.find((c) => c.id === (targetCityId ?? currentCity.id)) ?? currentCity;
 
     return (
       <div className="hw-stage-summary">
-        <div className="hw-summary-glow" />
         <HeroAvatar heroId={companionHero.id} size="lg" active />
-        <span className="hw-summary-kicker">江海少年团 · 破阵战报</span>
+        <span className="hw-summary-kicker">
+          {heroBand === 'jiangnan' ? '青绿江南绘卷 · 破阵战报' : '星际金陵终端 · 破阵战报'}
+        </span>
         <h2 className="hw-summary-title">{modeTitle} · 圆满凯旋！</h2>
         <p className="hw-summary-sub">
-          共破阵 <strong>{tasks.length}</strong> 关 · 一次破阵 <strong>{stageFirstTryCount}</strong> 关
+          本组破阵 <strong>{tasks.length}</strong> 关 · 一次破阵 <strong>{stageFirstTryCount}</strong> 关
         </p>
 
         {modeKind === 'city' && (
@@ -298,7 +419,9 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
                 <strong>
                   {targetCityMeta.name} · {targetCityMeta.nickname}
                 </strong>
-                <small>地标勋章：{targetCityMeta.landmark} {cityUnlockedNow ? '（已点亮 ★）' : ''}</small>
+                <small>
+                  地标勋章：{targetCityMeta.landmark} {cityUnlockedNow ? '（已点亮 ★）' : ''}
+                </small>
               </div>
             </div>
             <p className="hw-summary-culture">{targetCityMeta.cultureFact}</p>
@@ -306,7 +429,23 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
         )}
 
         <div className="hw-summary-actions">
-          <button type="button" onClick={onExit} className="hw-primary-btn">
+          {onNextBatch && modeKind !== 'review' && (
+            <button
+              type="button"
+              onClick={() => {
+                audio.playSfx('tap');
+                onNextBatch();
+              }}
+              className="hw-primary-btn"
+            >
+              🔄 换一组新题继续破阵
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onExit}
+            className={onNextBatch && modeKind !== 'review' ? 'hw-secondary-btn hw-full-btn' : 'hw-primary-btn'}
+          >
             🗺️ 返回大本营继续探索
           </button>
         </div>
@@ -317,20 +456,27 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
   const isEnglish =
     currentQuestion.subject === 'english' || currentQuestion.voiceLang === 'en-US';
   const isGuofengCard =
-    currentQuestion.subject === 'chinese' || currentQuestion.subject === 'jiangsu';
+    heroBand === 'jiangnan' ||
+    currentQuestion.subject === 'chinese' ||
+    currentQuestion.subject === 'jiangsu';
   const subjectInfo = SUBJECT_META[currentQuestion.subject];
 
   // --- Handlers for 'choice' & 'strategy' ---
-  const handleSelectOption = (opt: QuestionOption) => {
+  const handleSelectOption = (opt: QuestionOption, idx: number) => {
     if (solvedRef.current || bufferLockRef.current) return;
     if (lockedOptionsRef.current.has(opt.id)) return;
 
+    stopReadSequence();
+    const letter = OPTION_LETTERS[idx] ?? String(idx + 1);
+    const echoLabel = opt.audioText || opt.label;
+    const echoText = `你选了 ${letter}，${echoLabel}！`;
+
     if (opt.id === currentQuestion.correctAnswer) {
-      handleSolveSuccess(opt.id);
+      handleSolveSuccess(opt.id, echoText);
     } else {
       lockedOptionsRef.current.add(opt.id);
       setLockedOptionIds((prev) => (prev.includes(opt.id) ? prev : [...prev, opt.id]));
-      triggerScaffoldWithBuffer();
+      triggerScaffoldWithBuffer(echoText);
     }
   };
 
@@ -344,6 +490,7 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
     if (solvedRef.current || bufferLockRef.current) return;
     if (assembledIds.includes(opt.id) || assembledIds.length >= targetSlotCount) return;
 
+    stopReadSequence();
     audio.playSfx('tap');
     if (isEnglish && (opt.audioText || opt.label)) {
       audio.speak(opt.audioText || opt.label, 'en-US');
@@ -381,6 +528,7 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
     if (solvedRef.current || bufferLockRef.current) return;
     if (assembledIds.length < targetSlotCount || isCurrentAssembleLocked) return;
 
+    stopReadSequence();
     const expected = currentQuestion.correctOrder ?? [];
     const exactIdMatch =
       expected.length === assembledIds.length &&
@@ -396,8 +544,9 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
       expectedLabels.length === actualLabels.length &&
       expectedLabels.every((lbl, i) => lbl === actualLabels[i]);
 
+    const echoText = `你拼了：${assembledSentenceText}`;
     if (exactIdMatch || labelMatch) {
-      handleSolveSuccess();
+      handleSolveSuccess(undefined, echoText);
     } else {
       setLockedAssembleKeys((prev) =>
         prev.includes(currentAssembleKey) ? prev : [...prev, currentAssembleKey]
@@ -407,7 +556,7 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
         fb[idx] = expected[idx] === id ? 'ok' : 'fix';
       });
       setAssembleSlotFeedback(fb);
-      triggerScaffoldWithBuffer();
+      triggerScaffoldWithBuffer(echoText);
     }
   };
 
@@ -434,17 +583,20 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
 
   const handleVerifyBalance = () => {
     if (solvedRef.current || bufferLockRef.current || isCurrentBalanceLocked) return;
+    stopReadSequence();
+    const echoText = `你配了 ${currentBalanceSum}！`;
     if (currentBalanceSum === targetVal) {
-      handleSolveSuccess();
+      handleSolveSuccess(undefined, echoText);
     } else {
       setLockedBalanceKeys((prev) =>
         prev.includes(currentBalanceKey) ? prev : [...prev, currentBalanceKey]
       );
-      triggerScaffoldWithBuffer();
+      triggerScaffoldWithBuffer(echoText);
     }
   };
 
   const handleNextStep = () => {
+    stopReadSequence();
     audio.playSfx('tap');
     if (taskIndex + 1 < tasks.length) {
       setTaskIndex((i) => i + 1);
@@ -456,11 +608,55 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
     }
   };
 
+  const renderVisualSceneBanner = () => {
+    const isPoem = currentQuestion.subject === 'chinese';
+    if (heroBand === 'jiangnan') {
+      return (
+        <div className={`hw-scene-banner is-jiangnan ${isPoem ? 'is-poem' : ''}`}>
+          <span className="hw-scene-icon" aria-hidden="true">
+            {isPoem ? '🎋' : isEnglish ? '💬' : currentQuestion.subject === 'math' ? '📐' : currentCity.emoji}
+          </span>
+          <span className="hw-scene-caption">
+            {currentQuestion.visualScene?.caption ||
+              (isPoem
+                ? '青绿水墨 · 诗意解谜卷轴'
+                : isEnglish
+                  ? '双语对话 · 江南情境演练'
+                  : currentQuestion.subject === 'math'
+                    ? '数形结合 · 动态策略画卷'
+                    : `${currentCity.name} · 人文科学探索`)}
+          </span>
+        </div>
+      );
+    }
+    return (
+      <div className="hw-scene-banner is-mecha">
+        <span className="hw-radar-sweep" aria-hidden="true" />
+        <span className="hw-scene-icon" aria-hidden="true">
+          {currentQuestion.subject === 'math' ? '⚡' : isEnglish ? '🌐' : isPoem ? '📜' : '🛰️'}
+        </span>
+        <span className="hw-scene-caption">
+          {currentQuestion.visualScene?.caption ||
+            `金陵机甲战术终端 · ${currentCity.name}扇区`}
+        </span>
+      </div>
+    );
+  };
+
+  const isSpotlighting = spotlightOptionId !== null;
+
   return (
     <div className="hw-arena">
       {/* Arena Top Navigation & Combo Strip */}
       <div className="hw-arena-topbar">
-        <button type="button" onClick={onExit} className="hw-back-btn">
+        <button
+          type="button"
+          onClick={() => {
+            stopReadSequence();
+            onExit();
+          }}
+          className="hw-back-btn"
+        >
           ← 返回
         </button>
 
@@ -490,13 +686,14 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
         />
       </div>
 
-      {/* Prompt Tactical Card with Animated Teen Hero */}
-      <div className="hw-prompt-card">
+      {/* Prompt Card with Age-Band Visual Animation & Guided Read-Aloud */}
+      <div className={`hw-prompt-card is-band-${heroBand}`}>
+        {renderVisualSceneBanner()}
         <div className="hw-prompt-header">
           <HeroAvatar
             heroId={companionHero.id}
             size="sm"
-            active={isSolved}
+            active={isSolved || isReadingSequence}
             onClick={() => {
               audio.playSfx('tap');
               audio.speak(companionHero.motto, 'zh-CN');
@@ -505,6 +702,11 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
           <div className="hw-prompt-meta">
             <div className="hw-prompt-tags">
               <span className="hw-scene-tag">{currentQuestion.sceneTitle}</span>
+              {(currentQuestion.typeTag || (currentQuestion.comboTags && currentQuestion.comboTags.length > 0)) && (
+                <span className="hw-combo-tag">
+                  🔗 {currentQuestion.typeTag || currentQuestion.comboTags!.join(' × ')}
+                </span>
+              )}
               {currentTask.isReviewVariant && (
                 <span className="hw-variant-tag">⚡ 同考点变式重练</span>
               )}
@@ -515,16 +717,17 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
           </div>
           <button
             type="button"
-            onClick={() =>
-              audio.speak(
-                currentQuestion.voiceText,
-                currentQuestion.voiceLang ?? (isEnglish ? 'en-US' : 'zh-CN')
-              )
-            }
-            className="hw-speak-btn"
-            aria-label="朗读题目语音"
+            onClick={() => {
+              if (isReadingSequence) {
+                stopReadSequence();
+              } else {
+                startGuidedReadAloud(currentQuestion);
+              }
+            }}
+            className={`hw-speak-btn ${isReadingSequence ? 'is-playing' : ''}`}
+            aria-label={isReadingSequence ? '停止朗读导览' : '听题与选项依次朗读'}
           >
-            🔊 读题
+            {isReadingSequence ? '⏹ 读题中' : '🔊 听题+选项'}
           </button>
         </div>
 
@@ -565,21 +768,27 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
             diagram={currentQuestion.strategyDiagram}
             onPlayTap={() => audio.playSfx('tap')}
           />
-          <div className="hw-options-list" role="group" aria-label="选择破阵方案">
+          <div
+            className={`hw-options-list ${isSpotlighting ? 'is-spotlighting' : ''}`}
+            role="group"
+            aria-label="选择破阵方案"
+          >
             {currentQuestion.options.map((opt, idx) => {
               const isLocked = lockedOptionIds.includes(opt.id);
               const isRightSelected = isSolved && opt.id === currentQuestion.correctAnswer;
+              const isSpotlight = spotlightOptionId === opt.id;
+              const letter = OPTION_LETTERS[idx] ?? String(idx + 1);
               return (
                 <button
                   key={opt.id}
                   type="button"
                   disabled={isLocked || isSolved || bufferMs > 0}
-                  onClick={() => handleSelectOption(opt)}
+                  onClick={() => handleSelectOption(opt, idx)}
                   className={`hw-option-card is-tactical ${isLocked ? 'is-locked' : ''} ${
                     isRightSelected ? 'is-correct' : ''
-                  }`}
+                  } ${isSpotlight ? 'is-spotlight' : ''}`}
                 >
-                  <span className="hw-option-index">方案{TACTICAL_CODES[idx] ?? idx + 1}</span>
+                  <span className="hw-option-index">{letter}</span>
                   <span className="hw-option-body">
                     {opt.emoji && <span className="hw-option-emoji">{opt.emoji}</span>}
                     <span className="hw-option-label">{opt.label}</span>
@@ -593,28 +802,31 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
         </>
       )}
 
-      {/* INTERACTION 2: 'choice' (Guofeng Scroll or Sci-Fi Tactical Cards) */}
+      {/* INTERACTION 2: 'choice' (Guofeng Scroll or Sci-Fi Tactical Cards with A/B/C/D Spotlight) */}
       {currentQuestion.interaction === 'choice' && (
-        <div className="hw-options-list" role="group" aria-label="闯关选项">
+        <div
+          className={`hw-options-list ${isSpotlighting ? 'is-spotlighting' : ''}`}
+          role="group"
+          aria-label="闯关选项"
+        >
           {currentQuestion.options.map((opt, idx) => {
             const isLocked = lockedOptionIds.includes(opt.id);
             const isRightSelected =
               isSolved && (opt.id === selectedRightId || opt.id === currentQuestion.correctAnswer);
-            const indexLabel = isGuofengCard
-              ? GUOFENG_SEALS[idx] ?? String(idx + 1)
-              : TACTICAL_CODES[idx] ?? String(idx + 1);
+            const isSpotlight = spotlightOptionId === opt.id;
+            const letter = OPTION_LETTERS[idx] ?? String(idx + 1);
 
             return (
               <div key={opt.id} className="hw-option-row-wrap">
                 <button
                   type="button"
                   disabled={isLocked || isSolved || bufferMs > 0}
-                  onClick={() => handleSelectOption(opt)}
+                  onClick={() => handleSelectOption(opt, idx)}
                   className={`hw-option-card ${isGuofengCard ? 'is-scroll' : 'is-tactical'} ${
                     isLocked ? 'is-locked' : ''
-                  } ${isRightSelected ? 'is-correct' : ''}`}
+                  } ${isRightSelected ? 'is-correct' : ''} ${isSpotlight ? 'is-spotlight' : ''}`}
                 >
-                  <span className="hw-option-index">{indexLabel}</span>
+                  <span className="hw-option-index">{letter}</span>
                   <span className="hw-option-body">
                     {opt.emoji && <span className="hw-option-emoji">{opt.emoji}</span>}
                     <span className="hw-option-label">{opt.label}</span>
@@ -626,14 +838,15 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
                 {(opt.audioText || isEnglish) && (
                   <button
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
+                      stopReadSequence();
                       audio.speak(
                         opt.audioText || opt.label,
                         isEnglish ? 'en-US' : 'zh-CN'
-                      )
-                    }
+                      );
+                    }}
                     className="hw-option-audio-btn"
-                    aria-label={`试听选项 ${opt.label}`}
+                    aria-label={`试听选项 ${letter} ${opt.label}`}
                   >
                     🔊
                   </button>
@@ -675,7 +888,6 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
             </div>
           </div>
 
-          {/* Assembled Slots Stage */}
           <div className="hw-assemble-slots" aria-label="已拼装词句槽位">
             {Array.from({ length: targetSlotCount }).map((_, sIdx) => {
               const chipId = assembledIds[sIdx];
@@ -704,7 +916,6 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
             })}
           </div>
 
-          {/* Available Fragment / Word Chips Pool */}
           <div className="hw-assemble-pool" role="group" aria-label="候选词块碎片">
             {currentQuestion.options.map((opt) => {
               const used = assembledIds.includes(opt.id);
@@ -749,17 +960,17 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
         <div className="hw-balance-box">
           <div className="hw-balance-meters">
             <div>
-              <small>初始能量</small>
+              <small>初始数量</small>
               <strong>{initialVal}</strong>
             </div>
             <div>
-              <small>当前总和</small>
+              <small>当前数量</small>
               <strong className={currentBalanceSum === targetVal ? 'is-hit' : ''}>
                 {currentBalanceSum}
               </strong>
             </div>
             <div>
-              <small>目标能量</small>
+              <small>目标数量</small>
               <strong>{targetVal}</strong>
             </div>
           </div>
@@ -846,7 +1057,8 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
           const phoneEl = document.getElementById('phone-viewport');
           const modalNode = (
             <div
-              className={`hw-scaffold-backdrop ${phoneEl ? 'is-in-phone' : ''}`}
+              className={`hw-scaffold-backdrop is-band-${heroBand} ${phoneEl ? 'is-in-phone' : ''}`}
+              data-hero-band={heroBand}
               role="dialog"
               aria-modal="true"
               aria-label="少年团战术锦囊分步拆解"
@@ -866,7 +1078,6 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
                   别急着盲猜！刚才的误区已帮你排除锁定，跟着 {companionHero.name} 分步拆解线索：
                 </p>
 
-                {/* Step-by-step logic chain */}
                 <div className="hw-scaffold-steps">
                   {currentQuestion.scaffold.steps.map((step, idx) => (
                     <div key={idx} className="hw-scaffold-step-card">
@@ -876,7 +1087,6 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
                   ))}
                 </div>
 
-                {/* Visual diagram / grammar structure / poetic imagery aid */}
                 {currentQuestion.scaffold.visualData && (
                   <div className="hw-scaffold-visual-box">
                     <span className="hw-scaffold-visual-tag">

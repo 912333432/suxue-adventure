@@ -2364,3 +2364,598 @@
   border-color: #cbd5e1;
   color: #64748b;
 }
+
+/* ==========================================================================
+   Age-Band Themes, AnimatedPromptStage, A/B/C/D Badges & Read-Aloud Spotlight
+   ========================================================================== */
+
+/* 1. Age-Band Differentiated Skins */
+.vw-band--k.vw-root {
+  background: linear-gradient(
+    180deg,
+    #fff7ed 0%,
+    #fef3c7 34%,
+    #ffe4e6 74%,
+    #fef9c3 100%
+  );
+}
+
+.vw-band--k .vw-home-hero {
+  border-radius: 28px;
+  border-color: #fb923c;
+  background: linear-gradient(
+    180deg,
+    #fef3c7 0%,
+    #ffedd5 55%,
+    #fde68a 100%
+  );
+}
+
+.vw-band--k .vw-subject-card {
+  border-radius: 26px;
+}
+
+.vw-band--g12.vw-root {
+  background-color: #e0f2fe;
+  background-image:
+    linear-gradient(rgba(14, 165, 233, 0.09) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(14, 165, 233, 0.09) 1px, transparent 1px),
+    linear-gradient(180deg, #dbeafe 0%, #e0f2fe 50%, #f0f9ff 100%);
+  background-size: 22px 22px, 22px 22px, 100% 100%;
+}
+
+.vw-band--g12 .vw-home-hero {
+  border-radius: 18px;
+  border-color: #0284c7;
+  background: linear-gradient(
+    180deg,
+    #bae6fd 0%,
+    #e0f2fe 60%,
+    #fed7aa 100%
+  );
+}
+
+.vw-band--g12 .vw-subject-card {
+  border-radius: 16px;
+}
+
+.vw-stage__hero--mini .vw-stage__veh-canvas .vw-veh-svg {
+  max-width: 96px;
+}
+
+/* 2. Secondary Home Button on Batch Complete Card */
+.vw-secondary-home-btn {
+  width: 100%;
+  min-height: 54px;
+  border-radius: 16px;
+  background: #e0f2fe;
+  border: 2px solid #0284c7;
+  border-bottom-width: 4px;
+  font-size: 15px;
+  font-weight: 900;
+  color: #0369a1;
+}
+
+/* 3. AnimatedPromptStage (Replaces plain text boxes!) */
+.vw-anim-stage {
+  border-radius: 22px;
+  padding: 9px 10px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+.vw-anim-stage--k {
+  background: linear-gradient(180deg, #fffdf5 0%, #fef3c7 100%);
+  border: 2.5px solid #f59e0b;
+  border-bottom-width: 5px;
+}
+
+.vw-anim-stage--g12 {
+  background: linear-gradient(180deg, #ffffff 0%, #eff6ff 100%);
+  border: 2.5px solid #0284c7;
+  border-bottom-width: 5px;
+}
+
+.vw-anim-stage--reading {
+  box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.45), 0 8px 18px rgba(245, 158, 11, 0.25);
+}
+
+.vw-anim-stage__top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vw-big-speaker--active {
+  animation: vw-speaker-zoom 0.75s ease-in-out infinite;
+  box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.55);
+}
+
+.vw-anim-stage__headline {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.vw-anim-stage__short-title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 900;
+  line-height: 1.25;
+  color: #92400e;
+  overflow-wrap: anywhere;
+}
+
+.vw-anim-stage__g12-prompt {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1.35;
+  color: #0c4a6e;
+  overflow-wrap: anywhere;
+}
+
+.vw-anim-stage__sound-badge {
+  display: inline-block;
+  align-self: flex-start;
+  font-size: 11px;
+  font-weight: 800;
+  color: #b45309;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid #fcd34d;
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+
+.vw-anim-stage--g12 .vw-anim-stage__sound-badge {
+  color: #0369a1;
+  border-color: #7dd3fc;
+}
+
+.vw-scene-canvas {
+  background: rgba(255, 255, 255, 0.9);
+  border: 2px dashed #fbbf24;
+  border-radius: 16px;
+  padding: 8px 10px;
+  overflow: hidden;
+}
+
+.vw-anim-stage--g12 .vw-scene-canvas {
+  border-color: #38bdf8;
+}
+
+@keyframes vw-block-hop {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-5px) scale(1.08);
+  }
+}
+
+@keyframes vw-magic-pulse {
+  0%,
+  100% {
+    transform: scale(1) rotate(-3deg);
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55);
+  }
+  50% {
+    transform: scale(1.08) rotate(3deg);
+    box-shadow: 0 0 0 7px rgba(245, 158, 11, 0);
+  }
+}
+
+@keyframes vw-cell-glow {
+  0%,
+  100% {
+    opacity: 0.78;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* Equation Blocks Theater (e.g. 3 + ? = 6) */
+.vw-eq-theater {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+}
+
+.vw-eq-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.vw-eq-token {
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.vw-eq-token--num {
+  color: #0284c7;
+  background: #e0f2fe;
+  padding: 4px 10px;
+  border-radius: 12px;
+  border: 2px solid #38bdf8;
+}
+
+.vw-eq-token--op {
+  color: #ea580c;
+  font-size: 22px;
+}
+
+.vw-eq-token--magic {
+  color: #ffffff;
+  background: linear-gradient(135deg, #f59e0b 0%, #ef4444 100%);
+  padding: 4px 12px;
+  border-radius: 12px;
+  border: 2px solid #b45309;
+  animation: vw-magic-pulse 1.5s ease-in-out infinite;
+}
+
+.vw-eq-blocks-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.vw-block-group {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 3px;
+  max-width: 148px;
+  background: #fef9c3;
+  border: 1.5px solid #facc15;
+  border-radius: 12px;
+  padding: 4px 6px;
+}
+
+.vw-bounce-block {
+  font-size: 20px;
+  line-height: 1;
+  display: inline-block;
+  animation: vw-block-hop 1.4s ease-in-out infinite;
+}
+
+.vw-eq-op-circle {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: #ffedd5;
+  border: 2px solid #fb923c;
+  color: #c2410c;
+  font-size: 16px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.vw-magic-box {
+  min-width: 58px;
+  padding: 4px 8px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #fef08a 0%, #f59e0b 100%);
+  border: 2.5px dashed #b45309;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: vw-magic-pulse 1.6s ease-in-out infinite;
+}
+
+.vw-magic-box__q {
+  font-size: 22px;
+  font-weight: 900;
+  color: #7c2d12;
+  line-height: 1;
+}
+
+.vw-magic-box__sub {
+  font-size: 10px;
+  font-weight: 800;
+  color: #78350f;
+}
+
+.vw-energy-track {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #f8fafc;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 4px 7px;
+}
+
+.vw-energy-track__lbl {
+  font-size: 11px;
+  font-weight: 900;
+  color: #475569;
+  white-space: nowrap;
+}
+
+.vw-energy-track__cells {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.vw-energy-cell {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vw-energy-cell--filled {
+  background: #dcfce7;
+  border: 1.5px solid #22c55e;
+}
+
+.vw-energy-cell--empty {
+  background: #fef3c7;
+  border: 1.5px dashed #f59e0b;
+  color: #b45309;
+  animation: vw-cell-glow 1.3s ease-in-out infinite;
+}
+
+/* Counting Items Theater */
+.vw-count-theater {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.vw-count-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.vw-count-item {
+  font-size: 28px;
+  line-height: 1.1;
+  display: inline-block;
+  animation: vw-block-hop 1.5s ease-in-out infinite;
+}
+
+/* Pinyin Tone Slide Theater */
+.vw-pinyin-theater {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.vw-pinyin-big {
+  font-size: 36px;
+  font-weight: 900;
+  color: #dc2626;
+  background: #fef2f2;
+  border: 2.5px solid #f87171;
+  border-radius: 16px;
+  padding: 2px 14px;
+  line-height: 1.15;
+}
+
+.vw-tone-svg {
+  width: 84px;
+  height: 42px;
+}
+
+/* Character Picture Theater */
+.vw-char-theater {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.vw-char-frame {
+  min-width: 58px;
+  min-height: 58px;
+  padding: 4px 12px;
+  border-radius: 16px;
+  background: #fff1f2;
+  border: 2.5px solid #fb7185;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: vw-block-hop 2s ease-in-out infinite;
+}
+
+.vw-char-symbol {
+  font-size: 30px;
+  font-weight: 900;
+  color: #be123c;
+  line-height: 1.1;
+}
+
+/* Phonics Flashcard Theater */
+.vw-phonics-theater {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.vw-phonics-emoji {
+  font-size: 36px;
+  line-height: 1;
+  animation: vw-block-hop 1.8s ease-in-out infinite;
+}
+
+.vw-phonics-word-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  background: #f5f3ff;
+  border: 2px solid #8b5cf6;
+  border-radius: 14px;
+  padding: 5px 12px;
+}
+
+.vw-phonics-word {
+  font-size: 22px;
+  font-weight: 900;
+  color: #5b21b6;
+  line-height: 1.15;
+}
+
+.vw-phonics-sub {
+  font-size: 11px;
+  font-weight: 700;
+  color: #6d28d9;
+}
+
+/* Story Stage Theater */
+.vw-story-theater {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.vw-story-hero-emoji {
+  font-size: 36px;
+  line-height: 1;
+  animation: vw-block-hop 2s ease-in-out infinite;
+}
+
+.vw-story-caption {
+  font-size: 16px;
+  font-weight: 900;
+  color: #1e293b;
+  overflow-wrap: anywhere;
+}
+
+.vw-scene-pill {
+  font-size: 12px;
+  font-weight: 900;
+  color: #92400e;
+  background: #fef3c7;
+  border: 1.5px solid #f59e0b;
+  border-radius: 999px;
+  padding: 3px 10px;
+}
+
+/* 4. A/B/C/D Option Round Badges */
+.vw-opt-letter {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 4px rgba(37, 99, 235, 0.25);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.vw-band--k .vw-opt-letter {
+  background: linear-gradient(135deg, #f97316 0%, #ec4899 100%);
+  box-shadow: 0 2px 4px rgba(236, 72, 153, 0.25);
+}
+
+.vw-choice-card__hit {
+  padding-left: 34px;
+}
+
+/* 5. Synchronized Read-Aloud Spotlight Zoom & Dim */
+.vw-cargo-block,
+.vw-container-item,
+.vw-choice-card {
+  transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.24s ease,
+    border-color 0.24s ease,
+    opacity 0.2s ease;
+}
+
+.vw-opt--spotlight {
+  position: relative;
+  z-index: 8;
+  transform: scale(1.08) translateY(-3px) !important;
+  border-color: #f59e0b !important;
+  background-color: #fffbeb !important;
+  box-shadow:
+    0 10px 22px rgba(245, 158, 11, 0.36),
+    0 0 0 4px rgba(251, 191, 36, 0.55) !important;
+  opacity: 1 !important;
+}
+
+.vw-opt--spotlight .vw-opt-letter {
+  background: linear-gradient(135deg, #f59e0b 0%, #ef4444 100%) !important;
+  transform: scale(1.12);
+}
+
+.vw-opt--dimmed {
+  opacity: 0.62;
+  transform: scale(0.97);
+}
+
+/* 6. Question Type / Combo Tag Badge (#38) */
+.vw-type-badge-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.vw-type-badge {
+  font-size: 11px;
+  font-weight: 900;
+  color: #0369a1;
+  background: #e0f2fe;
+  border: 1.5px solid #38bdf8;
+  border-radius: 999px;
+  padding: 2px 9px;
+}
+
+.vw-anim-stage--k .vw-type-badge {
+  color: #9a3412;
+  background: #ffedd5;
+  border-color: #fb923c;
+}
+
+.vw-type-random-pill {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #6d28d9;
+  background: #f5f3ff;
+  border: 1px solid #c4b5fd;
+  border-radius: 999px;
+  padding: 1px 7px;
+}

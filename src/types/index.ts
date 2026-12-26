@@ -28,6 +28,26 @@ export function isVehicleGrade(grade: GradeId): boolean {
   return grade === 'k1' || grade === 'k3' || grade === 'g1' || grade === 'g2';
 }
 
+export interface SpeechStep {
+  text: string;
+  lang?: 'zh-CN' | 'en-US';
+  slow?: boolean;
+  onStart?: () => void;
+  onEnd?: () => void;
+}
+
+export interface VisualSceneHint {
+  kind: 'equation-blocks' | 'counting-items' | 'pinyin-tone' | 'char-picture' | 'phonics-card' | 'story-stage';
+  equation?: string;        // 如 "3 + ? = 6"
+  leftCount?: number;       // 如 3
+  leftEmoji?: string;       // 如 "🍎"
+  rightCount?: number;
+  rightEmoji?: string;
+  targetCount?: number;     // 如 6
+  highlightSymbol?: string; // 如 "ā" / "山" / "Apple"
+  caption?: string;         // 3~8字极简大字短句，如 "还差几个？"
+}
+
 export interface QuestionOption {
   id: string;
   label: string;
@@ -61,6 +81,9 @@ export interface QuestionCore {
   prompt: string;
   voiceText: string;
   voiceLang?: 'zh-CN' | 'en-US';
+  visualScene?: VisualSceneHint;
+  typeTag?: string;
+  comboTags?: string[];
   options: QuestionOption[];
   correctAnswer?: string;
   correctOrder?: string[];
@@ -119,6 +142,8 @@ export interface AudioController {
   muted: boolean;
   toggleMute: () => void;
   speak: (text: string, lang?: 'zh-CN' | 'en-US', slow?: boolean) => void;
+  speakSequence?: (steps: SpeechStep[]) => void;
+  cancelSpeech?: () => void;
   playSfx: (kind: 'tap' | 'success' | 'hint' | 'unlock' | 'fanfare') => void;
 }
 
@@ -129,6 +154,12 @@ export interface WorldProps {
   cities: JiangsuCityMeta[];
   audio: AudioController;
   onGradeChange: (grade: GradeId) => void;
+  onGenerateQuestions?: (
+    grade: GradeId,
+    subject: SubjectId,
+    count: number,
+    cityId?: JiangsuCityId
+  ) => QuestionItem[];
   onCompleteQuestion: (result: {
     question: QuestionItem | QuestionCore;
     isFirstTryCorrect: boolean;

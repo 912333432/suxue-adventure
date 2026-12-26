@@ -14,7 +14,7 @@ import {
   HERO_EXTENDED_META,
   HEROES_CATALOG,
 } from './catalog';
-import { ArenaTask, ChallengeArena } from './ChallengeArena';
+import { ArenaTask, ChallengeArena, HeroBand } from './ChallengeArena';
 import { HeroAvatar } from './HeroAvatar';
 import { JiangsuMap } from './JiangsuMap';
 import './heroes.css';
@@ -26,9 +26,12 @@ interface ActiveSession {
   modeTitle: string;
   modeKind: 'city' | 'subject' | 'review';
   targetCityId?: JiangsuCityMeta['id'];
+  targetSubject?: SubjectId;
+  strategyOnly?: boolean;
   tasks: ArenaTask[];
 }
 
+const BATCH_SIZE = 6;
 const SUBJECT_ORDER: SubjectId[] = ['math', 'chinese', 'english', 'jiangsu'];
 
 const SUBJECT_HIGHLIGHTS: Record<SubjectId, { tag: string; desc: string }> = {
@@ -57,6 +60,32 @@ const INTERACTION_BADGE: Record<string, string> = {
   balance: '⚖️ 能量配平',
 };
 
+function pickRotatedBatch(
+  pool: QuestionItem[],
+  completedSet: Set<string>,
+  excludeIds: Set<string>,
+  size: number,
+  seed: number
+): QuestionItem[] {
+  if (pool.length === 0) return [];
+  const preferFresh = pool.filter((q) => !excludeIds.has(q.id));
+  const candidates = preferFresh.length >= size ? preferFresh : pool;
+
+  const sorted = [...candidates].sort((a, b) => {
+    const compDiff = Number(completedSet.has(a.id)) - Number(completedSet.has(b.id));
+    if (compDiff !== 0) return compDiff;
+    const weight = (q: QuestionItem) =>
+      q.interaction === 'strategy' ? 0 : q.interaction === 'assemble' ? 1 : 2;
+    const wDiff = weight(a) - weight(b);
+    if (wDiff !== 0) return wDiff;
+    const ha = (a.id.charCodeAt(a.id.length - 1) + seed * 7) % 19;
+    const hb = (b.id.charCodeAt(b.id.length - 1) + seed * 7) % 19;
+    return ha - hb;
+  });
+
+  return sorted.slice(0, Math.min(size, sorted.length));
+}
+
 export const HeroWorld: React.FC<WorldProps> = ({
   profile,
   grade,
@@ -67,6 +96,7 @@ export const HeroWorld: React.FC<WorldProps> = ({
   onUnlockHero,
   onSelectHero,
   onUnlockCity,
+  onGenerateQuestions,
 }) => {
   const [activeTab, setActiveTab] = useState<PrimaryTab>('map');
   const [codexSection, setCodexSection] = useState<CodexSection>('heroes');
@@ -74,7 +104,9 @@ export const HeroWorld: React.FC<WorldProps> = ({
   const [activeSession, setActiveSession] = useState<ActiveSession | null>(null);
   const [sessionCombo, setSessionCombo] = useState<number>(profile.streak || 0);
   const [heroBurst, setHeroBurst] = useState(false);
+  const [batchSeed, setBatchSeed] = useState(0);
 
+  const heroBand: HeroBand = grade === 'g3' || grade === 'g4' ? 'jiangnan' : 'mecha';
   const activeCities = cities.length > 0 ? cities : FALLBACK_JIANGSU_CITIES;
 
   // Reset active challenge session cleanly whenever child profile or active grade changes
@@ -118,7 +150,7 @@ export const HeroWorld: React.FC<WorldProps> = ({
   const selectedHeroExt =
     HERO_EXTENDED_META[selectedHero.id] ?? HERO_EXTENDED_META['jinling-mecha'];
 
-  // Pending & Mastered Mistake Variant Records (prioritize G3-G6 or active profile items)
+  // Pending & Mastered Mistake Variant Records
   const pendingReviews = useMemo(() => {
     return profile.reviewQueue.filter(
       (r) => !r.mastered && (!isVehicleGrade(r.grade) || r.grade === grade)
@@ -155,7 +187,6 @@ export const HeroWorld: React.FC<WorldProps> = ({
     return activeCities.filter((c) => set.has(c.id)).length;
   }, [activeCities, profile.unlockedCities]);
 
-  // Count how many heroes are ready to unlock right now
   const unlockableHeroesCount = useMemo(() => {
     return HEROES_CATALOG.filter(
       (h) =>
@@ -172,24 +203,52 @@ export const HeroWorld: React.FC<WorldProps> = ({
     window.setTimeout(() => setHeroBurst(false), 900);
   };
 
-  // Start a City Guardian Challenge from Map or Codex
-  const handleLaunchCityMission = (city: JiangsuCityMeta) => {
+  // Start a 6-question City Guardian Challenge from Map or Codex
+  const handleLaunchCityMission = (city: JiangsuCityMeta, excludeIds: Set<string> = new Set()) => {
     audio.playSfx('tap');
     const completedSet = new Set(profile.completedQuestionIds);
+    const nextSeed = batchSeed + 1;
+    setBatchSeed(nextSeed);
 
-    // 1) Active grade questions for this city (uncompleted first)
-    const sameGradeCity = heroPoolQuestions
-      .filter((q) => q.cityId === city.id && q.grade === grade)
-      .sort((a, b) => Number(completedSet.has(a.id)) - Number(completedSet.has(b.id)));
+    let chosen: QuestionItem[] = [];
+    if (onGenerateQuestions) {
+      const generated: QuestionItem[] = [];
+      const subjectsToMix: SubjectId[] = ['math', 'chinese', 'english', 'jiangsu'];
+      for (const s of subjectsToMix) {
+        const res = onGenerateQuestions(grade, s, s === 'math' || s === 'chinese' ? 2 : 1, city.id);
+        if (Array.isArray(res)) {
+          generated.push(...res);
+        }
+      }
+      chosen = generated.slice(0, BATCH_SIZE);
+    }
 
-    // 2) Cross-grade G3-G6 questions for this city to guarantee a rich 2~3 stage challenge for all 13 cities
-    const otherGradeCity = heroPoolQuestions
-      .filter((q) => q.cityId === city.id && q.grade !== grade)
-      .sort((a, b) => Number(completedSet.has(a.id)) - Number(completedSet.has(b.id)));
-
-    let chosen: QuestionItem[] = [...sameGradeCity, ...otherGradeCity].slice(0, 3);
     if (chosen.length === 0) {
-      chosen = gradeQuestions.slice(0, 2);
+      const sameGradeCity = heroPoolQuestions.filter(
+        (q) => q.cityId === city.id && q.grade === grade
+      );
+      const otherGradeCity = heroPoolQuestions.filter(
+        (q) => q.cityId === city.id && q.grade !== grade
+      );
+
+      const primaryPick = pickRotatedBatch(sameGradeCity, completedSet, excludeIds, BATCH_SIZE, nextSeed);
+      const pickedSet = new Set(primaryPick.map((q) => q.id));
+      const fillCount = BATCH_SIZE - primaryPick.length;
+      const fillerPick =
+        fillCount > 0
+          ? pickRotatedBatch(
+              otherGradeCity.filter((q) => !pickedSet.has(q.id)),
+              completedSet,
+              excludeIds,
+              fillCount,
+              nextSeed
+            )
+          : [];
+
+      chosen = [...primaryPick, ...fillerPick];
+      if (chosen.length === 0) {
+        chosen = pickRotatedBatch(gradeQuestions, completedSet, excludeIds, BATCH_SIZE, nextSeed);
+      }
     }
 
     setActiveSession({
@@ -200,46 +259,75 @@ export const HeroWorld: React.FC<WorldProps> = ({
     });
   };
 
-  // Start a Subject Special Training session (prioritizing signature interactions like 'strategy' for math)
+  // Start a 6-question Subject Special Training session
   const handleLaunchSubjectSession = (
     subject: SubjectId,
     specificQuestion?: QuestionItem,
-    strategyOnly?: boolean
+    strategyOnly?: boolean,
+    excludeIds: Set<string> = new Set()
   ) => {
     audio.playSfx('tap');
     if (specificQuestion) {
       setActiveSession({
         modeTitle: `${GRADE_META[grade].shortLabel}·${SUBJECT_META[subject].label}`,
         modeKind: 'subject',
+        targetSubject: subject,
         tasks: [{ question: specificQuestion }],
       });
       return;
     }
 
     const completedSet = new Set(profile.completedQuestionIds);
-    let pool = gradeQuestions.filter((q) => q.subject === subject);
-    if (strategyOnly) {
-      const strat = pool.filter((q) => q.interaction === 'strategy');
-      if (strat.length > 0) pool = strat;
+    const nextSeed = batchSeed + 1;
+    setBatchSeed(nextSeed);
+
+    let chosen: QuestionItem[] = [];
+    if (onGenerateQuestions && !strategyOnly) {
+      const fresh = onGenerateQuestions(grade, subject, BATCH_SIZE);
+      if (Array.isArray(fresh) && fresh.length > 0) {
+        chosen = fresh.slice(0, BATCH_SIZE);
+      }
     }
 
-    const sorted = [...pool].sort((a, b) => {
-      // Uncompleted first, then prioritize signature 'strategy' / 'assemble' interactions
-      const compDiff = Number(completedSet.has(a.id)) - Number(completedSet.has(b.id));
-      if (compDiff !== 0) return compDiff;
-      const weight = (q: QuestionItem) =>
-        q.interaction === 'strategy' ? 0 : q.interaction === 'assemble' ? 1 : 2;
-      return weight(a) - weight(b);
-    });
+    if (chosen.length === 0) {
+      let pool = gradeQuestions.filter((q) => q.subject === subject);
+      if (strategyOnly) {
+        const strat = pool.filter((q) => q.interaction === 'strategy');
+        if (strat.length > 0) pool = strat;
+      }
+      chosen = pickRotatedBatch(pool, completedSet, excludeIds, BATCH_SIZE, nextSeed);
+    }
 
-    const chosen = sorted.slice(0, 3);
     if (chosen.length === 0) return;
 
     setActiveSession({
       modeTitle: `${GRADE_META[grade].shortLabel}·${SUBJECT_META[subject].label}特训`,
       modeKind: 'subject',
+      targetSubject: subject,
+      strategyOnly,
       tasks: chosen.map((q) => ({ question: q })),
     });
+  };
+
+  // Rotate to next batch of 6 fresh questions
+  const handleNextBatch = () => {
+    if (!activeSession) return;
+    const prevIds = new Set(activeSession.tasks.map((t) => t.question.id));
+    if (activeSession.modeKind === 'city' && activeSession.targetCityId) {
+      const city = activeCities.find((c) => c.id === activeSession.targetCityId);
+      if (city) {
+        handleLaunchCityMission(city, prevIds);
+        return;
+      }
+    }
+    if (activeSession.modeKind === 'subject' && activeSession.targetSubject) {
+      handleLaunchSubjectSession(
+        activeSession.targetSubject,
+        undefined,
+        activeSession.strategyOnly,
+        prevIds
+      );
+    }
   };
 
   // Start Mistake Variant Review Session
@@ -260,8 +348,8 @@ export const HeroWorld: React.FC<WorldProps> = ({
   };
 
   return (
-    <div className="hw-root">
-      {/* Compact Neo-Guochao Tactical Hero Header */}
+    <div className={`hw-root is-band-${heroBand}`} data-hero-band={heroBand}>
+      {/* Age-Band Distinct Hero Header */}
       <header className="hw-hero-banner">
         <div className="hw-hero-banner-left">
           <HeroAvatar
@@ -272,7 +360,9 @@ export const HeroWorld: React.FC<WorldProps> = ({
           />
           <div className="hw-hero-identity">
             <div className="hw-hero-title-row">
-              <span className="hw-squad-tag">江海少年团</span>
+              <span className="hw-squad-tag">
+                {heroBand === 'jiangnan' ? '青绿江南绘卷' : '星际金陵终端'}
+              </span>
               <span className="hw-grade-chip">{GRADE_META[grade].shortLabel}</span>
             </div>
             <h1 className="hw-hero-name">
@@ -308,9 +398,9 @@ export const HeroWorld: React.FC<WorldProps> = ({
         </div>
       </header>
 
-      {/* If inside an active battle/puzzle session, render ChallengeArena */}
       {activeSession ? (
         <ChallengeArena
+          heroBand={heroBand}
           modeTitle={activeSession.modeTitle}
           modeKind={activeSession.modeKind}
           targetCityId={activeSession.targetCityId}
@@ -323,6 +413,7 @@ export const HeroWorld: React.FC<WorldProps> = ({
           onCompleteQuestion={onCompleteQuestion}
           onUnlockCity={onUnlockCity}
           onUnlockHero={onUnlockHero}
+          onNextBatch={handleNextBatch}
           onExit={() => {
             audio.playSfx('tap');
             setActiveSession(null);
@@ -407,20 +498,20 @@ export const HeroWorld: React.FC<WorldProps> = ({
                 cities={activeCities}
                 unlockedCities={profile.unlockedCities}
                 cityQuestionStats={cityQuestionStats}
-                onSelectCity={handleLaunchCityMission}
+                onSelectCity={(city) => handleLaunchCityMission(city)}
               />
             </div>
           )}
 
-          {/* TAB 2: Four-Subject Special Training (Sujiao Math, Bubian Chinese, Yilin English, Jiangsu Science/Culture) */}
+          {/* TAB 2: Four-Subject Special Training */}
           {activeTab === 'subjects' && (
             <div className="hw-view-pane">
               <div className="hw-section-intro">
                 <span className="hw-section-kicker">
-                  {GRADE_META[grade].label} · 江苏同步特训营
+                  {GRADE_META[grade].label} · 江苏同步特训营（本年级 {gradeQuestions.length} 关大题库）
                 </span>
                 <p className="hw-section-desc">
-                  任选一科开启 3 关连闯特训，或展开题单直选苏教策略线段图、古诗词飞花令与译林情景交际！
+                  每次抽取 6 道新题破阵，支持换一组连续刷题；展开题单可直选苏教策略线段图、古诗词飞花令与译林情景交际！
                 </p>
               </div>
 
@@ -466,7 +557,7 @@ export const HeroWorld: React.FC<WorldProps> = ({
                           className="hw-subj-start-btn"
                           style={{ background: meta.color }}
                         >
-                          ⚔️ 开始特训 ({doneCount}/{subjQuestions.length})
+                          ⚔️ 开始 6 关 ({doneCount}/{subjQuestions.length})
                         </button>
 
                         {hasStrategy && (
@@ -475,7 +566,7 @@ export const HeroWorld: React.FC<WorldProps> = ({
                             onClick={() => handleLaunchSubjectSession(subj, undefined, true)}
                             className="hw-subj-strat-btn"
                           >
-                            📐 策略图专训
+                            📐 策略专训
                           </button>
                         )}
 
@@ -493,7 +584,7 @@ export const HeroWorld: React.FC<WorldProps> = ({
 
                       {isOpen && (
                         <div className="hw-mission-list">
-                          {subjQuestions.map((q, qIdx) => {
+                          {subjQuestions.slice(0, 12).map((q, qIdx) => {
                             const done = completedSet.has(q.id);
                             const cityMeta = activeCities.find((c) => c.id === q.cityId);
                             return (
@@ -504,7 +595,9 @@ export const HeroWorld: React.FC<WorldProps> = ({
                                 className={`hw-mission-item ${done ? 'is-done' : ''}`}
                               >
                                 <div className="hw-mission-left">
-                                  <span className="hw-mission-idx">0{qIdx + 1}</span>
+                                  <span className="hw-mission-idx">
+                                    {String(qIdx + 1).padStart(2, '0')}
+                                  </span>
                                   <div>
                                     <strong>{q.sceneTitle}</strong>
                                     <small>
@@ -519,6 +612,15 @@ export const HeroWorld: React.FC<WorldProps> = ({
                               </button>
                             );
                           })}
+                          {subjQuestions.length > 12 && (
+                            <button
+                              type="button"
+                              onClick={() => handleLaunchSubjectSession(subj)}
+                              className="hw-subj-strat-btn"
+                            >
+                              🔄 随机换一组挑战其余 {subjQuestions.length - 12} 关
+                            </button>
+                          )}
                         </div>
                       )}
                     </div>
@@ -528,7 +630,7 @@ export const HeroWorld: React.FC<WorldProps> = ({
             </div>
           )}
 
-          {/* TAB 3: Mistake Variant Re-practice Camp (破阵重练营) */}
+          {/* TAB 3: Mistake Variant Re-practice Camp */}
           {activeTab === 'review' && (
             <div className="hw-view-pane">
               <div className="hw-review-hero-card">
@@ -618,7 +720,7 @@ export const HeroWorld: React.FC<WorldProps> = ({
             </div>
           )}
 
-          {/* TAB 4: Hero Squad & 13-City Cultural Heritage Codex (英雄小队与十三城风物图鉴) */}
+          {/* TAB 4: Hero Squad & 13-City Cultural Heritage Codex */}
           {activeTab === 'codex' && (
             <div className="hw-view-pane">
               <div className="hw-codex-switcher">
@@ -805,10 +907,9 @@ export const HeroWorld: React.FC<WorldProps> = ({
             </div>
           )}
 
-          {/* Contextual Hero Specialty Footer Tip */}
           <footer className="hw-footer-tip">
             <span>🛡️ 队长加成：{selectedHeroExt.originCity}</span>
-            <span>· {selectedHero.specialty}</span>
+            <span>· 题库共 {heroPoolQuestions.length} 关</span>
           </footer>
         </>
       )}

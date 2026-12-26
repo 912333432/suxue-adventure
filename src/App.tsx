@@ -1,6 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { K2_QUESTIONS } from './data/k2';
-import { G36_QUESTIONS, JIANGSU_CITIES } from './data/g36';
+import { generateK2Questions, K2_QUESTIONS } from './data/k2';
+import {
+  G36_QUESTIONS,
+  generateG36Questions,
+  JIANGSU_CITIES,
+} from './data/g36';
 import { VehicleWorld, VEHICLES_CATALOG } from './modes/vehicles';
 import { HeroWorld, HEROES_CATALOG } from './modes/heroes';
 import {
@@ -375,6 +379,21 @@ const App: React.FC = () => {
   const currentGrade = activeProfile.activeGrade;
   const vehicleMode = isVehicleGrade(currentGrade);
 
+  const handleGenerateQuestions = useCallback(
+    (
+      targetGrade: GradeId,
+      subject: import('./types').SubjectId,
+      count: number,
+      cityId?: JiangsuCityId
+    ) => {
+      if (isVehicleGrade(targetGrade)) {
+        return generateK2Questions(targetGrade, subject, count);
+      }
+      return generateG36Questions(targetGrade, subject, count, cityId);
+    },
+    []
+  );
+
   const worldProps: WorldProps = {
     profile: activeProfile,
     grade: currentGrade,
@@ -382,6 +401,7 @@ const App: React.FC = () => {
     cities: JIANGSU_CITIES,
     audio,
     onGradeChange: handleGradeChange,
+    onGenerateQuestions: handleGenerateQuestions,
     onCompleteQuestion: handleCompleteQuestion,
     onUnlockVehicle: handleUnlockVehicle,
     onSelectVehicle: handleSelectVehicle,
