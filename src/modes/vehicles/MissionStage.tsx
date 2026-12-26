@@ -225,7 +225,7 @@ export const MissionStage: React.FC<MissionStageProps> = ({
           audioRef.current.speak(step.text, step.lang ?? 'zh-CN', step.slow);
         }, delay);
         fallbackSeqTimersRef.current.push(startId);
-        delay += Math.max(950, step.text.length * 140);
+        delay += Math.max(3000, step.text.length * 380 + 1200);
         const endId = window.setTimeout(() => {
           step.onEnd?.();
         }, delay - 40);
@@ -265,6 +265,7 @@ export const MissionStage: React.FC<MissionStageProps> = ({
         {
           text: baseVoice,
           lang,
+          slow: true,
           onStart: () => {
             setIsReadingPrompt(true);
             setSpotlightOptionId(null);
@@ -279,8 +280,9 @@ export const MissionStage: React.FC<MissionStageProps> = ({
         const letter = getOptionLetter(idx);
         const spokenVal = opt.audioText || opt.label;
         steps.push({
-          text: lang === 'en-US' ? `${letter}, ${spokenVal}` : `${letter}，${spokenVal}`,
+          text: lang === 'en-US' ? `${letter}, ${spokenVal}.` : `${letter}，${spokenVal}。`,
           lang: lang === 'en-US' ? 'en-US' : 'zh-CN',
+          slow: true,
           onStart: () => {
             setIsReadingPrompt(false);
             setSpotlightOptionId(opt.id);

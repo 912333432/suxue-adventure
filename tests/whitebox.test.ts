@@ -572,7 +572,7 @@ describe('White-box QA Verification Suite — 苏学奇遇记', () => {
       expect(cleaned).not.toContain('🔊');
       expect(cleaned).not.toContain('⛑');
       expect(cleaned).not.toContain('👆');
-      expect(cleaned).toContain('15 - 8 = 7');
+      expect(cleaned).toContain('15 减 8 等于 7');
       expect(cleaned).toContain('巨无霸卡车要送 3 顶安全帽');
     });
 
@@ -633,6 +633,23 @@ describe('White-box QA Verification Suite — 苏学奇遇记', () => {
           expect(q.options.some((o) => o.id === q.correctAnswer)).toBe(true);
         }
       }
+    });
+
+    it('generateK2Questions k3 chinese strictly tests Pinyin learning and Pinyin-to-Hanzi with zero answer leaks', () => {
+      const run = generateK2Questions('k3', 'chinese', 8, 303);
+      expect(run).toHaveLength(8);
+      const tags = new Set(run.map((q) => q.typeTag));
+      expect(tags.has('声韵母四声调')).toBe(true);
+      expect(tags.has('两拼音节拼读')).toBe(true);
+      expect(tags.has('看拼音认汉字')).toBe(true);
+      expect(tags.has('看汉字选拼音')).toBe(true);
+      for (const q of run) {
+        const correctOpt = q.options.find((o) => o.id === q.correctAnswer);
+        expect(correctOpt).toBeTruthy();
+        expect(q.visualScene?.highlightSymbol).not.toBe(correctOpt?.label);
+      }
+      expect(sanitizeSpeechText('? + 3 = 6')).toBe('几 加 3 等于 6');
+      expect(sanitizeSpeechText('3 + ? = 6')).toBe('3 加 几 等于 6');
     });
 
     it('generateG36Questions produces fresh random G4-G6 questions including composite combo types (e.g. 一元一次方程 × 分数)', () => {

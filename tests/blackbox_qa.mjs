@@ -745,7 +745,8 @@ async function run() {
       lastSpokenEntry &&
         lastSpokenEntry.voiceName &&
         lastSpokenEntry.voiceName.includes('Xiaoxiao') &&
-        lastSpokenEntry.rate === 1 &&
+        lastSpokenEntry.rate >= 0.8 &&
+        lastSpokenEntry.rate <= 0.92 &&
         lastSpokenEntry.pitch === 1 &&
         !/[\u{1F300}-\u{1FAFF}]/u.test(lastSpokenEntry.text)
     ),

@@ -132,7 +132,7 @@ function getToneContour(symbol?: string): {
   if (/[àòèìùǜ]/.test(symbol)) {
     return { label: '四声 · 往下滑', path: 'M14 14 L86 42', dotX: 62, dotY: 32 };
   }
-  return { label: '拼读声调舞台', path: 'M12 26 Q50 12 88 26', dotX: 50, dotY: 19 };
+  return { label: '选出正确声调', path: 'M14 26 L86 26', dotX: 50, dotY: 26 };
 }
 
 function extractColorTokens(prompt: string): string {

@@ -242,8 +242,8 @@ export function enrichExistingK2Question(item: QuestionItem): QuestionItem {
             visualScene: {
               kind: 'char-picture',
               leftEmoji: isShan ? '⛰️' : '🌙',
-              highlightSymbol: isShan ? '山' : '月',
-              caption: '看图猜象形字',
+              highlightSymbol: isShan ? '⛰️' : '🌙',
+              caption: '看图认汉字',
             },
           };
         }
@@ -984,7 +984,7 @@ function genK3Chinese(): QuestionItem[] {
       prompt: `${em} 是哪个字？`,
       voiceText: `象形字猜一猜！古人照着这个图画造出了哪个汉字？${desc}点选卡片吧！`,
       voiceLang: 'zh-CN',
-      visualScene: { kind: 'char-picture', leftEmoji: em, highlightSymbol: ch, caption: '看图猜象形字' },
+      visualScene: { kind: 'char-picture', leftEmoji: em, highlightSymbol: em, caption: '看图认汉字' },
       options: opts.map(([l, e], oi) => ({ id: `k3cp${num}-${oi}`, label: l, emoji: e, audioText: l })),
       correctAnswer: `k3cp${num}-${opts.findIndex(([l]) => l === ch)}`,
       scaffold: {
@@ -1006,7 +1006,7 @@ function genK3Chinese(): QuestionItem[] {
         prompt: `${alt[0]} 是哪个字？`,
         voiceText: `再猜一个象形字！${alt[2]}点选正确卡片吧！`,
         voiceLang: 'zh-CN',
-        visualScene: { kind: 'char-picture', leftEmoji: alt[0], highlightSymbol: alt[1], caption: '看画认汉字' },
+        visualScene: { kind: 'char-picture', leftEmoji: alt[0], highlightSymbol: alt[0], caption: '看画认汉字' },
         options: rotate(alt[4], 2).map(([l, e], oi) => ({ id: `k3cp${num}v-${oi}`, label: l, emoji: e, audioText: l })),
         correctAnswer: `k3cp${num}v-${rotate(alt[4], 2).findIndex(([l]) => l === alt[1])}`,
         scaffold: {

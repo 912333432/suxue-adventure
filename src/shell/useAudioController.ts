@@ -36,6 +36,13 @@ export interface ShellAudioController extends AudioController {
 export function sanitizeSpeechText(text: string): string {
   if (!text) return '';
   return text
+    // Convert math unknowns and operators into crisp spoken Mandarin BEFORE stripping symbols
+    .replace(/([0-9?？])\s*\+\s*([0-9?？])/g, '$1 加 $2')
+    .replace(/([0-9?？])\s*[-−]\s*([0-9?？])/g, '$1 减 $2')
+    .replace(/([0-9?？])\s*[×xX*]\s*([0-9?？])/g, '$1 乘 $2')
+    .replace(/([0-9?？])\s*[÷/]\s*([0-9?？])/g, '$1 除以 $2')
+    .replace(/([0-9?？])\s*=\s*([0-9?？])/g, '$1 等于 $2')
+    .replace(/(^|(?<=[\s，。：:加减乘除等于]))[?？](?=[\s，。加减乘除等于]|$)/g, '几')
     // Turn directional arrows into a natural comma pause
     .replace(/[→←↑↓↔⇒⇐➜➡⟶]/g, '，')
     // Strip Unicode Extended Pictographic & Emoji presentation characters
@@ -47,8 +54,9 @@ export function sanitizeSpeechText(text: string): string {
     // Strip misc dingbats, geometric shapes, Supplemental Symbols & Pictographs
     .replace(/[\u25A0-\u27BF\u2B00-\u2BFF]/g, '')
     .replace(/[\u{1F000}-\u{1FAFF}]/gu, '')
-    // Clean up repeated punctuation created when an emoji sat next to a comma/space
+    // Clean up repeated punctuation and stray spaces created when an emoji sat next to a comma/space
     .replace(/，\s*([，。！？；：,.!?;:])/g, '$1')
+    .replace(/[ \t]+([，。！？；：,.!?;:])/g, '$1')
     .replace(/[ \t]+/g, ' ')
     .trim();
 }
@@ -392,8 +400,8 @@ export function useAudioController(): ShellAudioController {
         window.speechSynthesis.cancel();
         const utterance = new SpeechSynthesisUtterance(sanitized);
         utterance.lang = resolvedLang;
-        // Natural undistorted prosody: 1.0 normal, 0.9 slow scaffold, pitch strictly 1.0
-        utterance.rate = slow ? 0.9 : 1.0;
+        // Gentle kid-friendly undistorted prosody: 0.9 normal, 0.82 slow/option/scaffold, pitch strictly 1.0
+        utterance.rate = slow ? 0.82 : 0.9;
         utterance.pitch = 1.0;
 
         const liveVoices =
@@ -443,6 +451,8 @@ export function useAudioController(): ShellAudioController {
         'speechSynthesis' in window &&
         typeof SpeechSynthesisUtterance !== 'undefined';
 
+      const STEP_GAP_MS = 280;
+
       const runStep = (idx: number) => {
         if (seqTokenRef.current !== myToken) return;
         if (idx >= steps.length) {
@@ -472,7 +482,16 @@ export function useAudioController(): ShellAudioController {
             // Ignore callback errors
           }
           if (seqTokenRef.current === myToken) {
-            runStep(idx + 1);
+            if (canUseTts && idx + 1 < steps.length) {
+              // Brief breathing pause prevents mobile TTS engines from clipping end of prompt or eating start of A/B/C/D options
+              seqTimerRef.current = window.setTimeout(() => {
+                if (seqTokenRef.current === myToken) {
+                  runStep(idx + 1);
+                }
+              }, STEP_GAP_MS);
+            } else {
+              runStep(idx + 1);
+            }
           }
         };
 
@@ -492,18 +511,18 @@ export function useAudioController(): ShellAudioController {
 
         if (!canUseTts || !sanitized) {
           // When muted or TTS unavailable, still pace through onStart/onEnd so option highlights run cleanly
-          seqTimerRef.current = window.setTimeout(finishStep, 750);
+          seqTimerRef.current = window.setTimeout(finishStep, 850);
           return;
         }
 
-        // Timeout safety net in case browser skips utterance.onend
-        const timeoutMs = Math.max(1400, sanitized.length * 260);
+        // Generous timeout safety net so slow mobile/cloud TTS NEVER cuts off prompts mid-sentence
+        const timeoutMs = Math.max(5500, sanitized.length * 520 + 3000);
         seqTimerRef.current = window.setTimeout(finishStep, timeoutMs);
 
         try {
           const utterance = new SpeechSynthesisUtterance(sanitized);
           utterance.lang = resolvedLang;
-          utterance.rate = step.slow ? 0.9 : 1.0;
+          utterance.rate = step.slow ? 0.82 : 0.9;
           utterance.pitch = 1.0;
 
           const liveVoices =

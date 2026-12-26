@@ -283,7 +283,7 @@ describe('Natural Neural Voice Selection & Speech Text Sanitization', () => {
     const cleaned = sanitizeSpeechText(raw);
     expect(cleaned).not.toMatch(/[🚜📦🔊👆⭐→]/u);
     expect(cleaned).toContain('小宝你好！');
-    expect(cleaned).toContain('4 × 6 = 24');
+    expect(cleaned).toContain('4 乘 6 等于 24');
     expect(cleaned).toContain('凑满 3 顶安全帽吧');
   });
 });

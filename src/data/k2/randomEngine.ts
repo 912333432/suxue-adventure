@@ -36,8 +36,10 @@ export const K2_QUESTION_TYPES: K2QuestionTypeMeta[] = [
   { id: 'g2-two-step', grades: ['g2'], subject: 'math', label: '两步加减应用', comboTags: ['两步计算', '线段图'] },
   // Chinese
   { id: 'k1-rhyme', grades: ['k1'], subject: 'chinese', label: '儿歌听音辨物', comboTags: ['儿歌', '生活认知'] },
-  { id: 'k3-tone', grades: ['k3'], subject: 'chinese', label: '单韵母四声调', comboTags: ['拼音', '声调'] },
-  { id: 'k3-picto', grades: ['k3'], subject: 'chinese', label: '象形识字', comboTags: ['汉字演变', '象形'] },
+  { id: 'k3-tone', grades: ['k3'], subject: 'chinese', label: '声韵母四声调', comboTags: ['汉语拼音', '声调'] },
+  { id: 'k3-pinyin-blend', grades: ['k3'], subject: 'chinese', label: '两拼音节拼读', comboTags: ['汉语拼音', '声母+韵母'] },
+  { id: 'k3-pinyin-read', grades: ['k3'], subject: 'chinese', label: '看拼音认汉字', comboTags: ['汉语拼音', '拼读认字'] },
+  { id: 'k3-char-to-pinyin', grades: ['k3'], subject: 'chinese', label: '看汉字选拼音', comboTags: ['汉字', '拼音拼读'] },
   { id: 'g1-radical', grades: ['g1'], subject: 'chinese', label: '偏旁部首拼字', comboTags: ['形声字', '偏旁拼装'] },
   { id: 'g1-poem', grades: ['g1'], subject: 'chinese', label: '必背古诗接龙', comboTags: ['古诗词', '部编一年级'] },
   { id: 'g2-homophone', grades: ['g2'], subject: 'chinese', label: '形近字/同音字', comboTags: ['形近字', '偏旁表义'] },
@@ -284,8 +286,10 @@ function genK3MathDynamic(rng: () => number, seedTag: string, idx: number): Ques
         comboTags: ['10以内分合', '未知数'],
         prompt: eq,
         voiceText: pos === 2
-          ? `小工程师，${a}加${b}等于几呢？听完选项点大卡片吧！`
-          : `小工程师，${eq.replace('?', '几')}呢？看动画数一数还差几个吧！`,
+          ? `小工程师，${a}加${b}，等于几呢？听完选项，点大卡片吧！`
+          : pos === 1
+            ? `小工程师，几加${b}，等于${total}呢？看图数一数，还差几个呀？`
+            : `小工程师，${a}加几，等于${total}呢？看图数一数，还差几个呀？`,
         voiceLang: 'zh-CN' as const,
         visualScene: {
           kind: 'equation-blocks' as const,
@@ -610,6 +614,277 @@ function genG2MathDynamic(rng: () => number, seedTag: string, idx: number): Ques
   return { ...buildTwo(false), variant: buildTwo(true) };
 }
 
+const PINYIN_VOWEL_TONES: { base: string; tones: [string, string, string, string] }[] = [
+  { base: 'a', tones: ['ā', 'á', 'ǎ', 'à'] },
+  { base: 'o', tones: ['ō', 'ó', 'ǒ', 'ò'] },
+  { base: 'e', tones: ['ē', 'é', 'ě', 'è'] },
+  { base: 'i', tones: ['ī', 'í', 'ǐ', 'ì'] },
+  { base: 'u', tones: ['ū', 'ú', 'ǔ', 'ù'] },
+  { base: 'ü', tones: ['ǖ', 'ǘ', 'ǚ', 'ǜ'] },
+];
+
+const PINYIN_BLENDS: {
+  initial: string;
+  final: string;
+  syllable: string;
+  distractors: [string, string, string];
+  meaning: string;
+}[] = [
+  { initial: 'b', final: 'ā', syllable: 'bā', distractors: ['pá', 'bǎ', 'bà'], meaning: '八' },
+  { initial: 'b', final: 'à', syllable: 'bà', distractors: ['bā', 'pà', 'dà'], meaning: '爸' },
+  { initial: 'm', final: 'ā', syllable: 'mā', distractors: ['má', 'mǎ', 'mà'], meaning: '妈' },
+  { initial: 'm', final: 'ǎ', syllable: 'mǎ', distractors: ['mā', 'má', 'mà'], meaning: '马' },
+  { initial: 'm', final: 'ù', syllable: 'mù', distractors: ['mú', 'mǔ', 'bù'], meaning: '木' },
+  { initial: 'f', final: 'ó', syllable: 'fó', distractors: ['fō', 'fǒ', 'pó'], meaning: '佛' },
+  { initial: 'd', final: 'à', syllable: 'dà', distractors: ['dā', 'bà', 'tà'], meaning: '大' },
+  { initial: 't', final: 'ǔ', syllable: 'tǔ', distractors: ['tū', 'tú', 'tù'], meaning: '土' },
+  { initial: 'n', final: 'ǐ', syllable: 'nǐ', distractors: ['nī', 'ní', 'nì'], meaning: '你' },
+  { initial: 'l', final: 'ì', syllable: 'lì', distractors: ['lī', 'lí', 'lǐ'], meaning: '立' },
+  { initial: 'g', final: 'ē', syllable: 'gē', distractors: ['gé', 'gě', 'kē'], meaning: '歌' },
+  { initial: 'h', final: 'é', syllable: 'hé', distractors: ['hē', 'hě', 'hè'], meaning: '禾' },
+  { initial: 'p', final: 'ō', syllable: 'pō', distractors: ['pó', 'bō', 'pò'], meaning: '坡' },
+  { initial: 'k', final: 'ù', syllable: 'kù', distractors: ['kū', 'gù', 'kǔ'], meaning: '裤' },
+  { initial: 'd', final: 'ì', syllable: 'dì', distractors: ['dī', 'dí', 'bì'], meaning: '地' },
+  { initial: 'f', final: 'ā', syllable: 'fā', distractors: ['fá', 'fǎ', 'bā'], meaning: '发' },
+];
+
+const PINYIN_CHAR_BANK: {
+  char: string;
+  pinyin: string;
+  distractorPinyins: [string, string, string];
+  wordHint: string;
+  tip: string;
+}[] = [
+  { char: '火', pinyin: 'huǒ', distractorPinyins: ['huō', 'huó', 'huò'], wordHint: '火车的火', tip: '声母 h，韵母 uo，第三声' },
+  { char: '山', pinyin: 'shān', distractorPinyins: ['sān', 'shǎn', 'shàn'], wordHint: '大山的山', tip: '翘舌音 sh，前鼻音 an，第一声' },
+  { char: '水', pinyin: 'shuǐ', distractorPinyins: ['suǐ', 'shuī', 'shuì'], wordHint: '喝水的水', tip: '翘舌音 sh，韵母 ui，第三声' },
+  { char: '日', pinyin: 'rì', distractorPinyins: ['rī', 'rí', 'rǐ'], wordHint: '日出的日', tip: '整体认读音节 ri，第四声' },
+  { char: '月', pinyin: 'yuè', distractorPinyins: ['yuē', 'yué', 'yuě'], wordHint: '月亮的月', tip: '整体认读音节 yue，第四声' },
+  { char: '口', pinyin: 'kǒu', distractorPinyins: ['kōu', 'kóu', 'kòu'], wordHint: '张口的口', tip: '声母 k，韵母 ou，第三声' },
+  { char: '木', pinyin: 'mù', distractorPinyins: ['mū', 'mú', 'mǔ'], wordHint: '木头的木', tip: '声母 m，韵母 u，第四声' },
+  { char: '土', pinyin: 'tǔ', distractorPinyins: ['tū', 'tú', 'tù'], wordHint: '泥土的土', tip: '声母 t，韵母 u，第三声' },
+  { char: '天', pinyin: 'tiān', distractorPinyins: ['tián', 'tiǎn', 'tiàn'], wordHint: '天空的天', tip: '声母 t，三拼音节 i-an，第一声' },
+  { char: '云', pinyin: 'yún', distractorPinyins: ['yūn', 'yǔn', 'yùn'], wordHint: '白云的云', tip: '整体认读音节 yun，第二声' },
+  { char: '风', pinyin: 'fēng', distractorPinyins: ['fēn', 'féng', 'fèng'], wordHint: '大风的风', tip: '声母 f，后鼻音 eng，第一声' },
+  { char: '鸟', pinyin: 'niǎo', distractorPinyins: ['niāo', 'niáo', 'niào'], wordHint: '小鸟的鸟', tip: '声母 n，三拼音节 i-ao，第三声' },
+  { char: '鱼', pinyin: 'yú', distractorPinyins: ['yū', 'yǔ', 'yù'], wordHint: '小鱼的鱼', tip: '整体认读音节 yu，第二声' },
+  { char: '车', pinyin: 'chē', distractorPinyins: ['cē', 'ché', 'chě'], wordHint: '汽车的车', tip: '翘舌音 ch，韵母 e，第一声' },
+  { char: '手', pinyin: 'shǒu', distractorPinyins: ['sǒu', 'shōu', 'shòu'], wordHint: '小手的手', tip: '翘舌音 sh，韵母 ou，第三声' },
+  { char: '人', pinyin: 'rén', distractorPinyins: ['rēn', 'rěn', 'rèn'], wordHint: '人口的人', tip: '翘舌音 r，前鼻音 en，第二声' },
+  { char: '田', pinyin: 'tián', distractorPinyins: ['tiān', 'tiǎn', 'tiàn'], wordHint: '田地的田', tip: '声母 t，三拼音节 i-an，第二声' },
+  { char: '石', pinyin: 'shí', distractorPinyins: ['sí', 'shī', 'shǐ'], wordHint: '石头的石', tip: '整体认读音节 shi，第二声' },
+  { char: '大', pinyin: 'dà', distractorPinyins: ['dā', 'dá', 'dǎ'], wordHint: '大大的大', tip: '声母 d，韵母 a，第四声' },
+  { char: '小', pinyin: 'xiǎo', distractorPinyins: ['xiāo', 'xiáo', 'xiào'], wordHint: '小小的小', tip: '声母 x，三拼音节 i-ao，第三声' },
+];
+
+const TONE_DESC = [
+  '一声平，平平走',
+  '二声扬，往上爬',
+  '三声拐弯，先下再上',
+  '四声降，往下滑',
+] as const;
+
+function genK3ChinesePinyinDynamic(
+  rng: () => number,
+  seedTag: string,
+  idx: number,
+): QuestionItem {
+  const mode = idx % 4;
+
+  const buildTone = (isVar: boolean): QuestionCore => {
+    const v = pick(rng, PINYIN_VOWEL_TONES);
+    const toneIdx = randInt(rng, 0, 3);
+    const ans = v.tones[toneIdx];
+    const oid = makeId(isVar ? 'k3ptv' : 'k3pt', seedTag, idx);
+    return {
+      id: makeId('rk3pt', seedTag, idx, isVar ? '-v' : ''),
+      grade: 'k3',
+      subject: 'chinese',
+      cityId: pick(rng, CITIES).id,
+      interaction: 'choice',
+      sceneTitle: pick(rng, CITIES).site,
+      vehicleId: 'firetruck',
+      typeTag: '声韵母四声调',
+      comboTags: ['汉语拼音', '声调'],
+      prompt: `找第 ${toneIdx + 1} 声：${v.base}`,
+      voiceText: `汉语拼音声调课！${TONE_DESC[toneIdx]}！请找出单韵母 ${v.base} 的第${toneIdx + 1}声。`,
+      voiceLang: 'zh-CN',
+      visualScene: {
+        kind: 'pinyin-tone',
+        highlightSymbol: v.base,
+        caption: `第 ${toneIdx + 1} 声 · ${TONE_DESC[toneIdx].split('，')[0]}`,
+      },
+      options: v.tones.map((t, oi) => ({
+        id: `${oid}-${oi}`,
+        label: `${t}`,
+        emoji: ['➡️', '↗️', '〰️', '↘️'][oi],
+        audioText: `第${oi + 1}声，${t}`,
+      })),
+      correctAnswer: `${oid}-${toneIdx}`,
+      scaffold: {
+        title: '四声调小口诀',
+        steps: [
+          '记住口诀：一声平，二声扬，三声拐弯，四声降！',
+          `我们要找的是第 ${toneIdx + 1} 声：${TONE_DESC[toneIdx]}。`,
+        ],
+        visualType: 'phonics',
+        visualData: '─ 一声  |  ／ 二声  |  ∨ 三声  |  ＼ 四声',
+        voicePrompt: `记住儿歌，一声平，二声扬，三声拐弯，四声降。这道题要找第${toneIdx + 1}声，${TONE_DESC[toneIdx]}！`,
+      },
+      explanation: `找得真准！第 ${toneIdx + 1} 声是 ${ans}（${TONE_DESC[toneIdx]}）！`,
+    };
+  };
+
+  const buildBlend = (isVar: boolean): QuestionCore => {
+    const b = pick(rng, PINYIN_BLENDS);
+    const all = shuffle(rng, [b.syllable, ...b.distractors]);
+    const oid = makeId(isVar ? 'k3pbv' : 'k3pb', seedTag, idx);
+    return {
+      id: makeId('rk3pb', seedTag, idx, isVar ? '-v' : ''),
+      grade: 'k3',
+      subject: 'chinese',
+      cityId: pick(rng, CITIES).id,
+      interaction: 'choice',
+      sceneTitle: pick(rng, CITIES).site,
+      vehicleId: 'highspeed',
+      typeTag: '两拼音节拼读',
+      comboTags: ['汉语拼音', '声母+韵母'],
+      prompt: `${b.initial} + ${b.final} = ?`,
+      voiceText: `拼音小火车拼一拼！声母 ${b.initial}，韵母 ${b.final}，拼起来是什么音节呢？`,
+      voiceLang: 'zh-CN',
+      visualScene: {
+        kind: 'phonics-card',
+        highlightSymbol: `${b.initial} + ${b.final}`,
+        leftEmoji: '🚄',
+        caption: '前音轻短，后音重',
+      },
+      options: all.map((syl, oi) => ({
+        id: `${oid}-${oi}`,
+        label: syl,
+        emoji: '🔤',
+        audioText: syl === b.syllable ? `${syl}，${b.meaning}` : syl,
+      })),
+      correctAnswer: `${oid}-${all.indexOf(b.syllable)}`,
+      scaffold: {
+        title: '两拼口诀小帮手',
+        steps: [
+          `记住口诀：前音轻短（${b.initial}），后音重（${b.final}），两音相连猛一碰！`,
+          `注意看韵母头顶的声调小帽子要保持不变哦！`,
+        ],
+        visualType: 'phonics',
+        visualData: `${b.initial}（轻短） + ${b.final}（重读） → 拼在一起`,
+        voicePrompt: `前音轻短后音重，两音相连猛一碰！把 ${b.initial} 和 ${b.final} 连起来读，声调不变哦！`,
+      },
+      explanation: `拼读满分！${b.initial} + ${b.final} = ${b.syllable}（${b.meaning}）！`,
+    };
+  };
+
+  const buildPinyinToChar = (isVar: boolean): QuestionCore => {
+    const target = pick(rng, PINYIN_CHAR_BANK);
+    const distractors = shuffle(
+      rng,
+      PINYIN_CHAR_BANK.filter((x) => x.char !== target.char),
+    ).slice(0, 3);
+    const all = shuffle(rng, [target, ...distractors]);
+    const oid = makeId(isVar ? 'k3prv' : 'k3pr', seedTag, idx);
+    return {
+      id: makeId('rk3pr', seedTag, idx, isVar ? '-v' : ''),
+      grade: 'k3',
+      subject: 'chinese',
+      cityId: pick(rng, CITIES).id,
+      interaction: 'choice',
+      sceneTitle: pick(rng, CITIES).site,
+      vehicleId: 'excavator',
+      typeTag: '看拼音认汉字',
+      comboTags: ['汉语拼音', '拼读认字'],
+      prompt: `${target.pinyin}`,
+      voiceText: `看拼音认汉字！拼音读作，${target.pinyin}，${target.wordHint}。请找出对应的汉字卡片吧！`,
+      voiceLang: 'zh-CN',
+      visualScene: {
+        kind: 'phonics-card',
+        highlightSymbol: target.pinyin,
+        leftEmoji: '📖',
+        caption: '看拼音，找汉字',
+      },
+      options: all.map((item, oi) => ({
+        id: `${oid}-${oi}`,
+        label: item.char,
+        audioText: item.char,
+      })),
+      correctAnswer: `${oid}-${all.findIndex((x) => x.char === target.char)}`,
+      scaffold: {
+        title: '拼音认字小秘籍',
+        steps: [
+          `先拼读拼音：${target.tip}。`,
+          `想一想平时词语：${target.wordHint}！`,
+        ],
+        visualType: 'phonics',
+        visualData: `${target.pinyin} → ${target.tip}`,
+        voicePrompt: `提示一下，这个字是 ${target.wordHint}，先慢点拼读再找汉字吧！`,
+      },
+      explanation: `识字小能手！拼音 ${target.pinyin} 对应的汉字就是“${target.char}”（${target.wordHint}）！`,
+    };
+  };
+
+  const buildCharToPinyin = (isVar: boolean): QuestionCore => {
+    const target = pick(rng, PINYIN_CHAR_BANK);
+    const allP = shuffle(rng, [target.pinyin, ...target.distractorPinyins]);
+    const oid = makeId(isVar ? 'k3cpv' : 'k3cp', seedTag, idx);
+    return {
+      id: makeId('rk3cp', seedTag, idx, isVar ? '-v' : ''),
+      grade: 'k3',
+      subject: 'chinese',
+      cityId: pick(rng, CITIES).id,
+      interaction: 'choice',
+      sceneTitle: pick(rng, CITIES).site,
+      vehicleId: 'crane',
+      typeTag: '看汉字选拼音',
+      comboTags: ['汉字', '拼音拼读'],
+      prompt: `${target.char}`,
+      voiceText: `看汉字选拼音！屏幕上这个汉字是 ${target.wordHint}，它的正确拼音是哪一个呢？`,
+      voiceLang: 'zh-CN',
+      visualScene: {
+        kind: 'char-picture',
+        highlightSymbol: target.char,
+        caption: '给汉字找对拼音',
+      },
+      options: allP.map((py, oi) => ({
+        id: `${oid}-${oi}`,
+        label: py,
+        audioText: py,
+      })),
+      correctAnswer: `${oid}-${allP.indexOf(target.pinyin)}`,
+      scaffold: {
+        title: '声母韵母声调三步查',
+        steps: [
+          `大声读一读：${target.wordHint}。`,
+          `检查拼写要点：${target.tip}！`,
+        ],
+        visualType: 'phonics',
+        visualData: `${target.char} → ${target.tip}`,
+        voicePrompt: `大声读一读 ${target.wordHint}，仔细听声母、韵母和声调：${target.tip}！`,
+      },
+      explanation: `太棒啦！“${target.char}”的正确拼音是 ${target.pinyin}！`,
+    };
+  };
+
+  const builder =
+    mode === 0
+      ? buildTone
+      : mode === 1
+        ? buildBlend
+        : mode === 2
+          ? buildPinyinToChar
+          : buildCharToPinyin;
+
+  const main = builder(false);
+  let variant = builder(true);
+  if (variant.prompt === main.prompt) {
+    variant = (mode === 0 ? buildBlend : buildPinyinToChar)(true);
+  }
+  return { ...main, variant };
+}
+
 const ENRICHED_CORE: QuestionItem[] = [
   ...K1_QUESTIONS,
   ...K3_QUESTIONS,
@@ -626,7 +901,8 @@ export const STATIC_K2_POOL: QuestionItem[] = [
  * Runtime random K2 question generator:
  * - Always produces fresh questions with unique IDs and randomized numbers/emojis/cities/options
  * - Ensures math grades generate real procedural random equations every single call
- * - For language/Jiangsu grades, shuffles across the rich 18-item-per-cell bank with fresh IDs & shuffled option order
+ * - For K3 Chinese, generates pure procedural 汉语拼音学习 + 汉语拼音认字 (no object guessing, zero answer leaks)
+ * - For other language/Jiangsu grades, shuffles across the rich 18-item-per-cell bank with fresh IDs & shuffled option order
  */
 export function generateK2Questions(
   grade: GradeId,
@@ -649,6 +925,13 @@ export function generateK2Questions(
     return out;
   }
 
+  if (grade === 'k3' && subject === 'chinese') {
+    for (let i = 0; i < count; i++) {
+      out.push(genK3ChinesePinyinDynamic(rng, seedTag, i));
+    }
+    return out;
+  }
+
   const pool = STATIC_K2_POOL.filter((q) => q.grade === grade && q.subject === subject);
   const chosen = shuffle(rng, pool);
   for (let i = 0; i < count; i++) {
@@ -662,7 +945,7 @@ export function generateK2Questions(
       vehicleId: veh,
       typeTag: c.typeTag ?? (
         c.grade === 'k1' && c.subject === 'chinese' ? '儿歌听音辨物'
-          : c.grade === 'k3' && c.subject === 'chinese' ? (c.visualScene?.kind === 'pinyin-tone' ? '单韵母声调' : '象形识字')
+          : c.grade === 'k3' && c.subject === 'chinese' ? (c.visualScene?.kind === 'pinyin-tone' ? '声韵母四声调' : '看拼音认字')
             : c.grade === 'g1' && c.subject === 'chinese' ? (c.interaction === 'assemble' ? '偏旁拼字' : '古诗接龙')
               : c.grade === 'g2' && c.subject === 'chinese' ? '形近字/古诗'
                 : c.subject === 'english' ? (c.interaction === 'assemble' ? '自然拼读/句型拼装' : '英语听音辨物')
