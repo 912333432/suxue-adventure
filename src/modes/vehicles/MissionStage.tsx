@@ -259,12 +259,13 @@ export const MissionStage: React.FC<MissionStageProps> = ({
 
   const buildQuestionVoiceTour = useCallback(
     (q: QuestionCore, orderedOptions: QuestionOption[]): LocalSpeechStep[] => {
-      const lang = q.voiceLang ?? 'zh-CN';
+      const promptLang = q.voiceLang ?? 'zh-CN';
+      const isEnglishSubj = q.subject === 'english';
       const baseVoice = q.voiceText || q.prompt;
       const steps: LocalSpeechStep[] = [
         {
           text: baseVoice,
-          lang,
+          lang: promptLang,
           slow: true,
           onStart: () => {
             setIsReadingPrompt(true);
@@ -278,10 +279,24 @@ export const MissionStage: React.FC<MissionStageProps> = ({
 
       orderedOptions.forEach((opt, idx) => {
         const letter = getOptionLetter(idx);
-        const spokenVal = opt.audioText || opt.label;
+        const spokenVal = (opt.audioText || opt.label).trim();
+        const isPureEnglishWord =
+          isEnglishSubj && /^[A-Za-z][A-Za-z\s'-]*$/.test(spokenVal);
+        const isPureNumber = /^\d+(\.\d+)?$/.test(spokenVal);
+
+        const optLang: 'zh-CN' | 'en-US' =
+          isPureEnglishWord || promptLang === 'en-US' ? 'en-US' : 'zh-CN';
+
+        const optText =
+          optLang === 'en-US'
+            ? `${letter}, ${spokenVal}.`
+            : isPureNumber
+              ? `${letter}，是${spokenVal}。`
+              : `${letter}，${spokenVal}。`;
+
         steps.push({
-          text: lang === 'en-US' ? `${letter}, ${spokenVal}.` : `${letter}，${spokenVal}。`,
-          lang: lang === 'en-US' ? 'en-US' : 'zh-CN',
+          text: optText,
+          lang: optLang,
           slow: true,
           onStart: () => {
             setIsReadingPrompt(false);
@@ -581,7 +596,7 @@ export const MissionStage: React.FC<MissionStageProps> = ({
     playSpeechSteps(buildQuestionVoiceTour(currentQ, orderedOpts));
   };
 
-  // Speak individual option audio without submitting
+  // Speak individual option audio without submitting (never drops answer digits after letter B!)
   const handleSpeakOption = (
     e: React.MouseEvent,
     opt: QuestionOption,
@@ -591,18 +606,48 @@ export const MissionStage: React.FC<MissionStageProps> = ({
     stopVoiceTour();
     audio.playSfx('tap');
     const letter = getOptionLetter(optIdx);
-    const spokenVal = opt.audioText || opt.label;
+    const spokenVal = (opt.audioText || opt.label).trim();
+    const isPureEnglishWord =
+      currentQ.subject === 'english' && /^[A-Za-z][A-Za-z\s'-]*$/.test(spokenVal);
+    const isPureNumber = /^\d+(\.\d+)?$/.test(spokenVal);
+
     setSpotlightOptionId(opt.id);
-    playSpeechSteps([
-      {
-        text:
-          currentQ.voiceLang === 'en-US'
-            ? `${letter}, ${spokenVal}`
-            : `${letter}，${spokenVal}`,
-        lang: currentQ.voiceLang ?? 'zh-CN',
-        onEnd: () => setSpotlightOptionId(null),
-      },
-    ]);
+    if (isPureEnglishWord || currentQ.voiceLang === 'en-US') {
+      playSpeechSteps([
+        {
+          text: `${letter}, ${spokenVal}.`,
+          lang: 'en-US',
+          slow: true,
+          onEnd: () => setSpotlightOptionId(null),
+        },
+      ]);
+    } else if (isPureNumber) {
+      // Split into two crisp steps so mobile TTS ALWAYS speaks BOTH letter B AND digit 2 without swallowing!
+      playSpeechSteps([
+        {
+          text: `选项 ${letter}`,
+          lang: 'zh-CN',
+          slow: true,
+          onStart: () => setSpotlightOptionId(opt.id),
+        },
+        {
+          text: `${spokenVal}`,
+          lang: 'zh-CN',
+          slow: true,
+          onStart: () => setSpotlightOptionId(opt.id),
+          onEnd: () => setSpotlightOptionId(null),
+        },
+      ]);
+    } else {
+      playSpeechSteps([
+        {
+          text: `${letter}，${spokenVal}。`,
+          lang: 'zh-CN',
+          slow: true,
+          onEnd: () => setSpotlightOptionId(null),
+        },
+      ]);
+    }
   };
 
   // 1. CHOICE / STRATEGY HANDLER (speaks chosen answer first!)
@@ -619,8 +664,11 @@ export const MissionStage: React.FC<MissionStageProps> = ({
     triggerShortVehicleAction();
 
     const letter = getOptionLetter(optIdx);
-    const spokenVal = opt.audioText || opt.label;
-    const selectionPrefix = `你选了 ${letter}，${spokenVal}！`;
+    const spokenVal = (opt.audioText || opt.label).trim();
+    const isPureNum = /^\d+(\.\d+)?$/.test(spokenVal);
+    const selectionPrefix = isPureNum
+      ? `你选了 ${letter}，是${spokenVal}！`
+      : `你选了 ${letter}，${spokenVal}！`;
 
     if (opt.id === currentQ.correctAnswer) {
       handleSolveSuccess(selectionPrefix);
@@ -1521,10 +1569,18 @@ export const MissionStage: React.FC<MissionStageProps> = ({
                   <span className="vw-opt-letter" aria-hidden="true">
                     {letter}
                   </span>
-                  <span className="vw-choice-card__emoji">
-                    {opt.emoji || '🎯'}
+                  {opt.emoji && (
+                    <span className="vw-choice-card__emoji">
+                      {opt.emoji}
+                    </span>
+                  )}
+                  <span
+                    className={`vw-choice-card__label ${
+                      !opt.emoji ? 'vw-choice-card__label--solo' : ''
+                    }`}
+                  >
+                    {opt.label}
                   </span>
-                  <span className="vw-choice-card__label">{opt.label}</span>
                   {isLocked && (
                     <span className="vw-choice-card__status">🚧 已排查</span>
                   )}

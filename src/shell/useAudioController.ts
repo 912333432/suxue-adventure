@@ -424,7 +424,15 @@ export function useAudioController(): ShellAudioController {
           }
         }
 
-        window.speechSynthesis.speak(utterance);
+        const myToken = seqTokenRef.current;
+        seqTimerRef.current = window.setTimeout(() => {
+          if (seqTokenRef.current !== myToken) return;
+          try {
+            window.speechSynthesis.speak(utterance);
+          } catch {
+            // Safe fallback
+          }
+        }, 60);
       } catch {
         // Safe fallback in headless environments
       }
@@ -451,7 +459,7 @@ export function useAudioController(): ShellAudioController {
         'speechSynthesis' in window &&
         typeof SpeechSynthesisUtterance !== 'undefined';
 
-      const STEP_GAP_MS = 280;
+      const STEP_GAP_MS = 320;
 
       const runStep = (idx: number) => {
         if (seqTokenRef.current !== myToken) return;
@@ -552,7 +560,16 @@ export function useAudioController(): ShellAudioController {
         }
       };
 
-      runStep(0);
+      if (canUseTts) {
+        // Short settle delay after cancel() avoids mobile Chromium/WebKit bug dropping or truncating the first utterance
+        seqTimerRef.current = window.setTimeout(() => {
+          if (seqTokenRef.current === myToken) {
+            runStep(0);
+          }
+        }, 70);
+      } else {
+        runStep(0);
+      }
     },
     [muted, availableVoices, resolveVoiceForUtterance, cancelSpeech, clearSeqTimer]
   );

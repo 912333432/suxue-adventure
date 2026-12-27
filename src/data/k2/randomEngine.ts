@@ -897,11 +897,118 @@ export const STATIC_K2_POOL: QuestionItem[] = [
   ...GENERATED_K2_QUESTIONS,
 ];
 
+const K1_K3_EN_BANK: { en: string; zh: string; emoji: string }[] = [
+  { en: 'Duck', zh: '鸭子', emoji: '🦆' },
+  { en: 'Cat', zh: '小猫', emoji: '🐱' },
+  { en: 'Dog', zh: '小狗', emoji: '🐶' },
+  { en: 'Pig', zh: '小猪', emoji: '🐷' },
+  { en: 'Bird', zh: '小鸟', emoji: '🐦' },
+  { en: 'Fish', zh: '小鱼', emoji: '🐟' },
+  { en: 'Bear', zh: '小熊', emoji: '🐻' },
+  { en: 'Panda', zh: '熊猫', emoji: '🐼' },
+  { en: 'Rabbit', zh: '小兔', emoji: '🐰' },
+  { en: 'Tiger', zh: '老虎', emoji: '🐯' },
+  { en: 'Lion', zh: '狮子', emoji: '🦁' },
+  { en: 'Monkey', zh: '猴子', emoji: '🐵' },
+  { en: 'Frog', zh: '青蛙', emoji: '🐸' },
+  { en: 'Apple', zh: '苹果', emoji: '🍎' },
+  { en: 'Banana', zh: '香蕉', emoji: '🍌' },
+  { en: 'Orange', zh: '橘子', emoji: '🍊' },
+  { en: 'Grape', zh: '葡萄', emoji: '🍇' },
+  { en: 'Pear', zh: '梨子', emoji: '🍐' },
+  { en: 'Milk', zh: '牛奶', emoji: '🥛' },
+  { en: 'Egg', zh: '鸡蛋', emoji: '🥚' },
+  { en: 'Cake', zh: '蛋糕', emoji: '🎂' },
+  { en: 'Bread', zh: '面包', emoji: '🍞' },
+  { en: 'Water', zh: '水', emoji: '💧' },
+  { en: 'Sun', zh: '太阳', emoji: '☀️' },
+  { en: 'Moon', zh: '月亮', emoji: '🌙' },
+  { en: 'Star', zh: '星星', emoji: '⭐' },
+  { en: 'Cloud', zh: '云朵', emoji: '☁️' },
+  { en: 'Tree', zh: '大树', emoji: '🌳' },
+  { en: 'Flower', zh: '花朵', emoji: '🌸' },
+  { en: 'Car', zh: '小汽车', emoji: '🚗' },
+  { en: 'Bus', zh: '公交车', emoji: '🚌' },
+  { en: 'Train', zh: '火车', emoji: '🚂' },
+  { en: 'Ship', zh: '轮船', emoji: '🚢' },
+  { en: 'Plane', zh: '飞机', emoji: '✈️' },
+  { en: 'Book', zh: '书本', emoji: '📘' },
+  { en: 'Red', zh: '红色', emoji: '🔴' },
+  { en: 'Blue', zh: '蓝色', emoji: '🔵' },
+  { en: 'Green', zh: '绿色', emoji: '🟢' },
+  { en: 'Yellow', zh: '黄色', emoji: '🟡' },
+];
+
+function genK1K3EnglishDynamic(
+  grade: GradeId,
+  rng: () => number,
+  seedTag: string,
+  idx: number,
+): QuestionItem {
+  const build = (isVar: boolean, avoidWord?: string): QuestionCore => {
+    const city = pick(rng, CITIES);
+    const candidates = avoidWord
+      ? K1_K3_EN_BANK.filter((w) => w.en !== avoidWord)
+      : K1_K3_EN_BANK;
+    const target = pick(rng, candidates);
+    const distractors = shuffle(
+      rng,
+      K1_K3_EN_BANK.filter((w) => w.en !== target.en),
+    ).slice(0, 3);
+    const allOpts = shuffle(rng, [target, ...distractors]);
+    const oid = makeId(isVar ? `${grade}env` : `${grade}en`, seedTag, idx);
+
+    return {
+      id: makeId(`r${grade}en`, seedTag, idx, isVar ? '-v' : ''),
+      grade,
+      subject: 'english',
+      cityId: city.id,
+      interaction: 'choice',
+      sceneTitle: city.site,
+      vehicleId: pick(rng, VEHICLES),
+      typeTag: '看中文选英语',
+      comboTags: ['英语听说', '核心词汇'],
+      prompt: `${target.zh}的英语怎么说？`,
+      voiceText: `小朋友，${target.zh}的英语怎么说？听完四个英文选项，点出对的那一个吧！`,
+      voiceLang: 'zh-CN',
+      visualScene: {
+        kind: 'phonics-card',
+        highlightSymbol: target.zh,
+        leftEmoji: target.emoji,
+        caption: '听完英文选项再点选',
+      },
+      // Strictly ENGLISH-ONLY options (no Chinese translation, no spoiler emoji!)
+      options: allOpts.map((item, oi) => ({
+        id: `${oid}-${oi}`,
+        label: item.en,
+        audioText: item.en,
+      })),
+      correctAnswer: `${oid}-${allOpts.findIndex((x) => x.en === target.en)}`,
+      scaffold: {
+        title: `英语小提示：${target.zh}`,
+        steps: [
+          `点每个选项旁边的小喇叭，仔细听英文读音！`,
+          `“${target.zh}”的英文以字母 ${target.en[0]} 开头哦！`,
+        ],
+        visualType: 'phonics',
+        visualData: `${target.zh} → [${target.en[0]}]___`,
+        voicePrompt: `提示一下，${target.zh} 的英语是以字母 ${target.en[0]} 开头的，再点小喇叭听听看吧！`,
+      },
+      explanation: `太棒啦！${target.zh} 的英语就是 ${target.en} ${target.emoji}！`,
+    };
+  };
+
+  const main = build(false);
+  const variant = build(true, main.options.find((o) => o.id === main.correctAnswer)?.label);
+  return { ...main, variant };
+}
+
 /**
  * Runtime random K2 question generator:
  * - Always produces fresh questions with unique IDs and randomized numbers/emojis/cities/options
  * - Ensures math grades generate real procedural random equations every single call
  * - For K3 Chinese, generates pure procedural 汉语拼音学习 + 汉语拼音认字 (no object guessing, zero answer leaks)
+ * - For K1/K3 English, asks in Mandarin ("鸭子的英语怎么说？") with strictly English-only options (no bilingual answer leaks)
  * - For other language/Jiangsu grades, shuffles across the rich 18-item-per-cell bank with fresh IDs & shuffled option order
  */
 export function generateK2Questions(
@@ -932,6 +1039,13 @@ export function generateK2Questions(
     return out;
   }
 
+  if ((grade === 'k1' || grade === 'k3') && subject === 'english') {
+    for (let i = 0; i < count; i++) {
+      out.push(genK1K3EnglishDynamic(grade, rng, seedTag, i));
+    }
+    return out;
+  }
+
   const pool = STATIC_K2_POOL.filter((q) => q.grade === grade && q.subject === subject);
   const chosen = shuffle(rng, pool);
   for (let i = 0; i < count; i++) {
@@ -942,6 +1056,7 @@ export function generateK2Questions(
       ...c,
       id: `${c.id}-${seedTag}-${i}${suffix}`,
       cityId: c.subject === 'jiangsu' ? c.cityId : city.id,
+      sceneTitle: c.subject === 'jiangsu' ? c.sceneTitle : city.site,
       vehicleId: veh,
       typeTag: c.typeTag ?? (
         c.grade === 'k1' && c.subject === 'chinese' ? '儿歌听音辨物'

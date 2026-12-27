@@ -220,7 +220,7 @@ describe('White-box QA Verification Suite — 苏学奇遇记', () => {
               Boolean(opt.audioText && opt.audioText.trim().length > 0),
               `K2 option "${opt.id}" in ${core.id} should provide audioText for pre-readers`
             ).toBe(true);
-            if (core.grade === 'k1') {
+            if (core.grade === 'k1' && core.subject !== 'english') {
               expect(
                 Boolean(opt.emoji && opt.emoji.trim().length > 0),
                 `k1 pre-reader option "${opt.id}" in ${core.id} must have big emoji`
@@ -650,6 +650,22 @@ describe('White-box QA Verification Suite — 苏学奇遇记', () => {
       }
       expect(sanitizeSpeechText('? + 3 = 6')).toBe('几 加 3 等于 6');
       expect(sanitizeSpeechText('3 + ? = 6')).toBe('3 加 几 等于 6');
+    });
+
+    it('generateK2Questions k1/k3 english asks in Chinese with strictly English-only options (no bilingual answer leaks)', () => {
+      for (const grade of ['k1', 'k3'] as const) {
+        const run = generateK2Questions(grade, 'english', 6, grade === 'k1' ? 401 : 402);
+        expect(run).toHaveLength(6);
+        for (const q of run) {
+          expect(q.voiceLang).toBe('zh-CN');
+          expect(q.prompt).toContain('的英语怎么说');
+          expect(q.options.some((o) => o.id === q.correctAnswer)).toBe(true);
+          for (const opt of q.options) {
+            expect(/^[A-Za-z][A-Za-z\s'-]*$/.test(opt.label)).toBe(true);
+            expect(opt.emoji).toBeUndefined();
+          }
+        }
+      }
     });
 
     it('generateG36Questions produces fresh random G4-G6 questions including composite combo types (e.g. 一元一次方程 × 分数)', () => {

@@ -1686,6 +1686,14 @@
   overflow-wrap: anywhere;
 }
 
+.vw-choice-card__label--solo {
+  font-size: 24px;
+  font-weight: 900;
+  letter-spacing: 0.015em;
+  margin-top: 8px;
+  margin-bottom: 4px;
+}
+
 .vw-choice-card--locked .vw-choice-card__label {
   color: #94a3b8;
 }
